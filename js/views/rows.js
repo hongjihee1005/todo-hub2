@@ -1,0 +1,40 @@
+// 할 일 한 줄. 할 일 화면과 달력 화면이 함께 쓴다
+import { S, sourceOf, setDone, today, owners, catOf, colorFor } from '../state.js';
+import { weekday, fromISO, dayDiff, time12, span12 } from '../core.js';
+import { esc, toast } from '../ui.js';
+export const md = iso => { const [, m, d] = iso.split('-').map(Number); return `${m}월 ${d}일`; };
+export const dateText = iso => `${md(iso)} (${weekday(iso)})`;
+export const dayClass = iso => ['sun', '', '', '', '', '', 'sat'][fromISO(iso).getDay()];
+const ICON = { cal: 'M2 3.5h12V14H2zM2 6.5h12M5 1.5v3M11 1.5v3', sheet: 'M2 2h12v12H2zM2 6h12M2 10h12M7 2v12' };
+export const srcTag = id => { const s = sourceOf(id); return `<span class="src"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="${ICON[s.kind]}"/></svg>${esc(s.name)}</span>`; };
+// 색의 뜻을 글자로도 적는다. 분류로 볼 때는 분류와 담당을 함께
+const tag = g => esc([S.by === 'cat' && catOf(g), owners(g).join(', ')].filter(Boolean).join(' / '));
+export const clock = g => g.time ? span12(g.time, g.end) : g.timeText;
+
+// 언제인지. short: 날짜가 제목에 이미 있어 시간만 적으면 될 때. 늦은 일은 색뿐 아니라 글자로도 적는다
+function when(g, short) {
+  const n = g.date ? dayDiff(today(), g.date) : null, c = g.time ? time12(g.time) : g.timeText;
+  if (short) return [c, ''];
+  if (n === null) return [g.dateText || '날짜 미정', ''];
+  if (n < 0 && !g.done && !g.until) return [`${-n}일 지남`, 'late'];
+  return [`${+g.date.slice(5, 7)}/${+g.date.slice(8)} (${weekday(g.date)})${c ? ' ' + c : ''}`, ''];
+}
+const check = g => g.canDone ? `<label class="tick"><input type="checkbox" data-done="${esc(g.id)}" ${g.done ? 'checked' : ''} aria-label="${esc(g.title)} 완료"></label>` : '<span class="tick"></span>';
+// 시간표에 놓는 칸
+export const block = (g, pos, small) => `<div class="blk tint ${g.done ? 'done' : ''} ${small ? 'small' : ''}" style="--c:${colorFor(g)};${pos}">${g.canDone ? check(g) : ''}<button class="open" data-open="${esc(g.id)}"><span class="t">${esc(g.title)}</span><span class="o">${[tag(g), esc(clock(g))].filter(Boolean).join(', ')}</span></button></div>`;
+export function row(g, short) {
+  const [w, cls] = when(g, short), notes = [g.until && `${dateText(g.until)}까지`, g.partial && '일부만 완료'].filter(Boolean);
+  return `<li class="item tint ${g.done ? 'done' : ''}" style="--c:${colorFor(g)}">${check(g)}
+    <button class="open" data-open="${esc(g.id)}" title="${esc(g.items.map(i => sourceOf(i.src).name).join(', '))}"><span class="t">${esc(g.title)}${notes.map(x => ` <small>${esc(x)}</small>`).join('')}</span><span class="o">${tag(g)}</span><span class="w ${cls}">${esc(w)}</span></button></li>`;
+}
+export const list = (gs, short) => `<ul class="list">${gs.map(g => row(g, short)).join('')}</ul>`;
+
+export async function tick(id, done, box) {
+  const g = S.groups.find(x => x.id === id); if (!g) return; box.disabled = true;
+  const errs = await setDone(g, done);
+  if (errs.length) return toast(errs.join(' / '));
+  toast(done ? `‘${g.title}’ 완료` : '완료 표시를 지웠습니다.', { label: '되돌리기', run: async () => {
+    const now = S.groups.find(x => x.id === id), e = now ? await setDone(now, !done) : ['항목을 찾지 못했습니다. 새로고침 후 다시 해 주세요.'];
+    toast(e.length ? e.join(' / ') : '되돌렸습니다.');
+  } });
+}

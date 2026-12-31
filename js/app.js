@@ -1,0 +1,86 @@
+// 시작, 화면 전환, 공통 클릭 처리
+import * as G from './google.js';
+import { store } from './store.js';
+import { drawLogo } from './logo.js';
+import { S, load, onChange, restoreCache, persist } from './state.js';
+import { $, $$, esc, toast, openDialog, closeDialog } from './ui.js';
+import { receiveLink, acceptIncoming } from './setup-link.js';
+import { mountQuick, drawQuick } from './views/quick.js';
+import { mountFilter, drawFilter, clearWho } from './views/filter.js';
+import { mountWeek, drawWeek } from './views/board.js';
+import { mountCalendar, drawCalendar, addHere } from './views/calendar.js';
+import { mountConnect, drawConnect } from './views/connect.js';
+import { openEditor } from './views/editor.js';
+import { tick } from './views/rows.js';
+import './views/drag.js';
+
+const VIEWS = { week: ['주간', mountWeek, drawWeek], month: ['월간', mountCalendar, drawCalendar], connect: ['설정', mountConnect, drawConnect] };
+const icon = d => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
+const GEAR = icon('<path d="M10.2 5.3L10.5 2.8L13.5 2.8L13.8 5.3L15.4 6.0L17.5 4.5L19.5 6.5L18.0 8.5L18.7 10.2L21.2 10.5L21.2 13.5L18.7 13.8L18.0 15.4L19.5 17.5L17.5 19.5L15.4 18.0L13.8 18.7L13.5 21.2L10.5 21.2L10.2 18.7L8.5 18.0L6.5 19.5L4.5 17.5L6.0 15.5L5.3 13.8L2.8 13.5L2.8 10.5L5.3 10.2L6.0 8.5L4.5 6.5L6.5 4.5L8.5 6.0z"/><circle class="h" cx="12" cy="12" r="2.9"/>');
+const TURN = icon('<path d="M19.5 12a7.5 7.5 0 1 1-2.4-5.5M19.8 3.4v4.4h-4.4"/>');
+const page = w => `<span class="tile" aria-hidden="true">${w}</span>`, WEEK = page('주'), MONTH = page('월');
+const link = (k, pic) => `<a href="#${k}" data-nav="${k}" aria-label="${VIEWS[k][0]}" title="${VIEWS[k][0]}">${pic}</a>`;
+
+function shell() {
+  $('#app').innerHTML = `<header><div class="in top"><a class="brand" href="#week"><img id="logo" alt="">할일모아</a><div id="qbox"></div><div class="menu"><nav class="views" aria-label="보기">${link('week', WEEK)}${link('month', MONTH)}</nav><div id="filter"></div><span class="tools">${link('connect', GEAR)}<button data-act="refresh">${TURN}</button></span></div></div></header>
+    <main class="in"><div id="notes"></div><div id="view"></div></main>`;
+  mountQuick($('#qbox')); mountFilter($('#filter')); onChange(draw); drawLogo(); route();
+}
+function route() {
+  if (!$('#view')) return;
+  const k = location.hash.slice(1); S.view = [k, store.get('view'), 'week'].find(x => VIEWS[x]);
+  if (S.view !== 'connect') persist('view', S.view); // 다음에 열 때 마지막 보기로
+  if (S.view !== 'week') S.q = '';
+  $$('[data-nav]').forEach(a => a.dataset.nav === S.view ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
+  $('#qbox').hidden = S.view !== 'week'; $('#filter').hidden = S.view === 'connect'; $('header').className = 'h-' + S.view; $('#view').className = 'v-' + S.view; $('main').className = 'in m-' + S.view;
+  VIEWS[S.view][1]($('#view')); draw(); scrollTo(0, 0);
+}
+function draw() {
+  $('#notes').innerHTML = [
+    S.demo && G.configured() && `<p class="demo">예시 데이터입니다. <button class="btn" data-act="exitdemo">예시 끝내기</button></p>`,
+    S.needLogin && `<p class="warn">구글 로그인 시간이 끝났습니다. ${S.at ? '마지막으로 불러온 내용을 보여 드리고 있습니다. ' : ''}<button class="btn" data-act="login">다시 로그인</button></p>`,
+    S.errors.length && `<p class="warn">불러오지 못한 곳이 있습니다.<br>${S.errors.map(esc).join('<br>')}</p>`,
+    !S.sheets.length && !S.demo && S.view !== 'connect' && `<p class="demo">아직 연결한 스프레드시트가 없습니다. <a class="btn" href="#connect">시트 연결하기</a></p>`,
+  ].filter(Boolean).join('');
+  const b = $('[data-act=refresh]'); b.disabled = S.loading; b.title = S.loading ? '불러오는 중' : '새로고침'; b.setAttribute('aria-label', b.title);
+  drawFilter(); drawQuick(); VIEWS[S.view][2]();
+}
+function offerIncoming() {
+  const list = store.get('incoming'); if (!list) return;
+  const el = openDialog(`<h2>받은 설정을 추가할까요?</h2><p>스프레드시트 ${list.length}개가 연결됩니다. 아는 사람이 보낸 링크일 때만 추가하세요.</p><ul>${list.map(s => `<li>${esc(s.name)}</li>`).join('')}</ul><button class="btn main" id="yes">추가</button> <button class="btn" id="no">추가 안 함</button>`);
+  $('#yes', el).onclick = () => { acceptIncoming(list); closeDialog(); load(); };
+  $('#no', el).onclick = () => { store.del('incoming'); closeDialog(); };
+}
+async function startDemo() {
+  const d = await import('./demo.js'); G.useTransport(d.demoTransport);
+  Object.assign(S, { demo: true, sheets: d.demoConfig(), calPick: null, items: [], groups: [], at: null, needLogin: false, who: '', colors: {} }); shell(); load();
+}
+function welcome(err) {
+  $('#app').innerHTML = `<div class="welcome"><h1>할 일을 한 번 쓰면 캘린더와 여러 시트에 함께 저장됩니다</h1><p>흩어진 업무를 한 화면에 모아 보고, 완료 표시까지 한 번에 합니다.</p>${err ? `<p class="warn">${esc(err)}</p>` : ''}
+    <button class="btn main" data-act="login">구글로 로그인</button> <button class="btn" data-act="demo">예시로 둘러보기</button></div>`;
+}
+const actions = { refresh: load, close: closeDialog, login: () => G.login(), demo: startDemo, exitdemo: () => location.reload() };
+document.addEventListener('keydown', e => {
+  if (e.ctrlKey || e.metaKey || e.altKey || e.isComposing || e.target.closest('input,textarea,select,dialog')) return;
+  if (e.key === 'n' || e.key === 'ㅜ') { e.preventDefault(); S.view === 'month' ? addHere() : $('#quick')?.focus(); } else if (e.key === '/' && $('#q')) { e.preventDefault(); if ($('#q').hidden) $('#find').click(); else $('#q').focus(); }
+});
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-act]'); if (b) return void actions[b.dataset.act]();
+  if (e.target.closest('.chip')) return clearWho();
+  const o = e.target.closest('[data-open]'), g = o && S.groups.find(x => x.id === o.dataset.open); if (g) openEditor({ g });
+});
+document.addEventListener('change', e => { if (e.target.dataset?.done) tick(e.target.dataset.done, e.target.checked, e.target); });
+addEventListener('hashchange', route);
+
+function start() {
+  if (!G.configured()) return startDemo(); // 구글 연결 설정 전에는 예시로 연다
+  const linkError = receiveLink(), r = G.finishLogin(), email = store.get('email');
+  if (r?.error && !(r.silent && email)) return welcome(r.error);
+  if (!G.loggedIn() && email && !r && navigator.onLine) return G.login(true); // 로그인했던 기기는 화면 없이 갱신
+  restoreCache();
+  if (G.loggedIn()) { shell(); offerIncoming(); load(); } else if (email) { S.needLogin = true; shell(); } else welcome();
+  if (linkError) toast(linkError);
+}
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+document.documentElement.dataset.size = store.get('size') || '';
+start();

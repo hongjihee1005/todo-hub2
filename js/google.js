@@ -1,0 +1,139 @@
+// 구글 로그인과 캘린더·시트 API 호출. 서버를 거치지 않고 브라우저에서 구글로 바로 보낸다.
+import { CLIENT_ID } from '../config.js';
+import { store } from './store.js';
+import { appendSpot, locateRow, cellValue, colLetter, eventTimes, joinDesc, parseDate, FIELDS, DONE_MARK } from './core.js';
+
+const SCOPES = ['calendar.events', 'calendar.calendarlist.readonly', 'spreadsheets'].map(s => 'https://www.googleapis.com/auth/' + s);
+const CAL = 'https://www.googleapis.com/calendar/v3', SHEETS = 'https://sheets.googleapis.com/v4/spreadsheets';
+export class AuthError extends Error {}
+
+let transport = null; // 예시 모드에서 가짜 구글로 바꿔 끼운다
+export const useTransport = t => { transport = t; };
+export const configured = () => !!CLIENT_ID;
+export const loggedIn = () => !!transport || (store.get('token')?.exp || 0) > Date.now() + 60e3;
+
+export function login(silent = false) {
+  const state = crypto.randomUUID(); store.set('oauth', { state, silent });
+  const q = new URLSearchParams({ client_id: CLIENT_ID, redirect_uri: location.origin + location.pathname, response_type: 'token', scope: SCOPES.join(' '), state });
+  if (silent) q.set('prompt', 'none');
+  const hint = store.get('email'); if (hint) q.set('login_hint', hint);
+  location.assign('https://accounts.google.com/o/oauth2/v2/auth?' + q);
+}
+// 로그인 후 주소 끝에 붙어 돌아온 값을 처리한다. 결과: null | {ok} | {error}
+export function finishLogin() {
+  const q = new URLSearchParams(location.hash.slice(1));
+  if (!q.has('state') || !(q.has('access_token') || q.has('error'))) return null;
+  history.replaceState(null, '', location.pathname);
+  const o = store.get('oauth'); store.del('oauth');
+  if (!o || o.state !== q.get('state')) return { error: '로그인 확인 값이 맞지 않습니다. 다시 로그인해 주세요.' };
+  if (q.has('error')) return { silent: o.silent, error: q.get('error') === 'access_denied' ? '구글 권한을 허용하지 않아 로그인하지 못했습니다.' : '구글 로그인이 필요합니다. (' + q.get('error') + ')' };
+  const got = (q.get('scope') || '').split(' ');
+  if (SCOPES.some(s => !got.includes(s))) return { error: '캘린더와 스프레드시트 권한이 모두 필요합니다. 다시 로그인해서 모든 항목에 체크해 주세요.' };
+  store.set('token', { t: q.get('access_token'), exp: Date.now() + Number(q.get('expires_in') || 3600) * 1000 });
+  return { ok: true };
+}
+export function logout() { ['token', 'email', 'cache'].forEach(k => store.del(k)); }
+
+async function call(method, url, body, tried) {
+  let status, data;
+  if (transport) ({ status, data } = await transport(method, url, body));
+  else {
+    const tk = store.get('token'); if (!tk) throw new AuthError('구글 로그인이 필요합니다.');
+    let r;
+    try { r = await fetch(url, { method, headers: { Authorization: 'Bearer ' + tk.t, ...(body && { 'Content-Type': 'application/json' }) }, body: body && JSON.stringify(body) }); }
+    catch { throw new Error('인터넷 연결을 확인해 주세요.'); }
+    status = r.status; data = await r.json().catch(() => ({}));
+  }
+  if (status < 300) return data;
+  const msg = data?.error?.message || '';
+  if (status === 401) { store.del('token'); throw new AuthError('로그인 시간이 끝났습니다. 다시 로그인해 주세요.'); }
+  if ((status === 429 || status >= 500) && method === 'GET' && !tried) { await new Promise(r => setTimeout(r, 2000)); return call(method, url, body, true); }
+  const e = new Error(
+    status === 429 ? '구글 사용량이 잠시 넘쳤습니다. 1분 뒤 다시 해 주세요.' :
+    /protected/i.test(msg) ? '보호된 칸이라 쓸 수 없습니다. 시트 주인에게 편집 권한을 요청해 주세요.' :
+    /has not been used|is disabled/i.test(msg) ? '구글 클라우드 콘솔에서 Calendar API와 Sheets API를 켜야 합니다.' :
+    status === 403 ? '이 계정에는 권한이 없습니다.' + (msg ? ` (${msg})` : '') :
+    status === 404 ? '찾을 수 없습니다. 삭제됐거나 공유받지 않은 항목입니다.' : `구글 오류 ${status}: ${msg}`);
+  e.status = status; throw e;
+}
+const qs = o => '?' + new URLSearchParams(o);
+const range = (tab, a = '') => `'${tab.replace(/'/g, "''")}'${a && '!' + a}`;
+
+/* ---------- 캘린더 ---------- */
+export async function listCalendars() {
+  const out = []; let pageToken;
+  do { const d = await call('GET', CAL + '/users/me/calendarList' + qs({ maxResults: 250, ...(pageToken && { pageToken }) })); out.push(...(d.items || [])); pageToken = d.nextPageToken; } while (pageToken);
+  return out.map(c => ({ id: c.id, name: c.summaryOverride || c.summary, accessRole: c.accessRole, primary: !!c.primary, selected: !!c.selected }));
+}
+export async function listEvents(calId, fromISO, toISO) {
+  const out = []; let pageToken;
+  do {
+    const d = await call('GET', `${CAL}/calendars/${encodeURIComponent(calId)}/events` + qs({ singleEvents: true, orderBy: 'startTime', maxResults: 2500,
+      timeMin: new Date(fromISO + 'T00:00:00').toISOString(), timeMax: new Date(toISO + 'T00:00:00').toISOString(), ...(pageToken && { pageToken }) }));
+    out.push(...(d.items || []).filter(e => e.status !== 'cancelled')); pageToken = d.nextPageToken;
+  } while (pageToken);
+  return out;
+}
+const tz = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
+const clean = t => Object.fromEntries(Object.entries(t).filter(([, v]) => v !== null));
+// eventId를 앱이 정하므로 같은 저장을 다시 눌러도 일정이 두 개 생기지 않는다
+export async function createEvent(calId, f, eventId) {
+  const t = eventTimes(f, tz());
+  try {
+    await call('POST', `${CAL}/calendars/${encodeURIComponent(calId)}/events`, { id: eventId, summary: (f.done ? DONE_MARK : '') + f.title,
+      description: joinDesc(f.owner, f.memo), start: clean(t.start), end: clean(t.end), extendedProperties: { private: { todohub: '1', ...(f.cat && { todohubCat: f.cat }) } } });
+  } catch (e) { if (e.status !== 409) throw e; }
+}
+export async function patchEvent(calId, item, ch) {
+  const b = {};
+  if ('title' in ch || 'done' in ch) b.summary = ((ch.done ?? item.done) ? DONE_MARK : '') + (ch.title ?? item.title);
+  if ('memo' in ch || ('owner' in ch && item.own)) b.description = item.own ? joinDesc(ch.owner ?? item.owner, ch.memo ?? item.memo) : ch.memo;
+  if ('cat' in ch) b.extendedProperties = { private: { ...item.ev.extendedProperties?.private, todohubCat: ch.cat } };
+  if ('date' in ch || 'time' in ch || 'end' in ch) Object.assign(b, eventTimes({ date: ch.date ?? item.date, time: ch.time ?? item.time, end: 'end' in ch ? ch.end : '' }, tz(), item.ev));
+  if (Object.keys(b).length) await call('PATCH', `${CAL}/calendars/${encodeURIComponent(calId)}/events/${encodeURIComponent(item.eventId)}`, b);
+}
+
+/* ---------- 시트 ---------- */
+export async function sheetInfo(ssId) {
+  const d = await call('GET', `${SHEETS}/${ssId}` + qs({ fields: 'properties.title,sheets(properties(sheetId,title,sheetType,gridProperties(rowCount,columnCount)),merges)' }));
+  return { title: d.properties.title, tabs: d.sheets.filter(s => (s.properties.sheetType || 'GRID') === 'GRID').map(s => ({ gid: s.properties.sheetId, name: s.properties.title, rowCount: s.properties.gridProperties.rowCount,
+    merges: (s.merges || []).map(m => ({ startRowIndex: 0, startColumnIndex: 0, ...m })) })) };
+}
+export async function readTabs(ssId, names) {
+  const q = new URLSearchParams({ valueRenderOption: 'UNFORMATTED_VALUE', dateTimeRenderOption: 'SERIAL_NUMBER' });
+  names.forEach(n => q.append('ranges', range(n)));
+  const d = await call('GET', `${SHEETS}/${ssId}/values:batchGet?${q}`);
+  return d.valueRanges.map(v => v.values || []);
+}
+async function fresh(cfg) {
+  const tab = (await sheetInfo(cfg.ssId)).tabs.find(t => t.gid === cfg.gid);
+  if (!tab) throw new Error('시트의 탭이 삭제되었습니다. 설정에서 다시 연결해 주세요.');
+  const [rows] = await readTabs(cfg.ssId, [tab.name]);
+  const now = (rows[cfg.headerRow - 1] || []).map(String);
+  if (cfg.header && FIELDS.some(f => cfg.cols[f] != null && (now[cfg.cols[f]] ?? '') !== (cfg.header[cfg.cols[f]] ?? '')))
+    throw new Error('시트의 열 구성이 바뀌었습니다. 설정에서 열을 다시 연결해 주세요.');
+  return { tab, rows };
+}
+export const headerChanged = (rows, cfg) => !!cfg.header && FIELDS.some(f => cfg.cols[f] != null && String(rows[cfg.headerRow - 1]?.[cfg.cols[f]] ?? '') !== (cfg.header[cfg.cols[f]] ?? ''));
+const write = (cfg, tab, row, cells) => call('POST', `${SHEETS}/${cfg.ssId}/values:batchUpdate`, { valueInputOption: 'USER_ENTERED',
+  data: cells.map(([f, v]) => ({ range: range(tab.name, colLetter(cfg.cols[f]) + row), values: [[v]] })) });
+
+export async function appendRow(cfg, f, retry) {
+  const { tab, rows } = await fresh(cfg);
+  if (retry && rows.slice(cfg.headerRow).some(r => String(r[cfg.cols.title] ?? '').trim() === f.title && (cfg.cols.date == null || parseDate(r[cfg.cols.date], cfg.startYM) === f.date))) return;
+  const { row, insert } = appendSpot(rows, cfg);
+  const dim = insert ? { insertDimension: { range: { sheetId: cfg.gid, dimension: 'ROWS', startIndex: row - 1, endIndex: row }, inheritFromBefore: row - 1 > cfg.headerRow } }
+    : row > tab.rowCount ? { appendDimension: { sheetId: cfg.gid, dimension: 'ROWS', length: 20 } } : null;
+  if (dim) await call('POST', `${SHEETS}/${cfg.ssId}:batchUpdate`, { requests: [dim] });
+  const cells = FIELDS.filter(k => cfg.cols[k] != null).map(k => [k, cellValue(k, k === 'status' ? f.done : f[k], cfg, rows)]).filter(([, v]) => v !== '');
+  await write(cfg, tab, row, cells);
+}
+export async function patchRow(cfg, item, ch) {
+  const { tab, rows } = await fresh(cfg);
+  const row = locateRow(rows, item, cfg.cols, cfg.headerRow);
+  if (!row) throw new Error('그 사이 시트 내용이 바뀌어 저장하지 않았습니다. 새로고침 후 다시 해 주세요.');
+  if ('date' in ch && item.dateMerged) throw new Error('날짜 칸이 병합되어 있어 날짜는 시트에서 직접 바꿔야 합니다.');
+  const v = { ...ch }; if ('done' in ch) v.status = ch.done;
+  const cells = FIELDS.filter(k => k in v && cfg.cols[k] != null).map(k => [k, cellValue(k, v[k], cfg, rows, row)]);
+  if (cells.length) await write(cfg, tab, row, cells);
+}

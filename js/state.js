@@ -1,0 +1,124 @@
+// 앱 상태, 불러오기, 저장. 화면 코드는 여기 함수를 부르고 onChange로 다시 그린다
+import * as C from './core.js';
+import * as G from './google.js';
+import { store } from './store.js';
+
+export const today = () => C.toISO(new Date());
+// 담당자 색. 흰 글자가 잘 읽히는 색만 쓰고, 빨강은 밀린 일에만 쓰려고 뺐다
+export const PALETTE = ['#1d5fc4', '#0f7a55', '#b85c00', '#7a3fb8', '#c02a78', '#0b7f99', '#6b6b00', '#8a4b32', '#3f7f1f', '#4b46c8', '#96318f', '#4a6076'];
+export const S = {
+  demo: false, demoName: '김하늘', sheets: store.get('sheets', []), cals: [], calPick: store.get('calPick'),
+  items: [], groups: [], errors: [], loading: false, at: null, needLogin: false,
+  from: C.addDays(today(), -31), to: C.addDays(today(), 93),
+  view: 'week', by: store.get('by', 'owner'), month: today().slice(0, 7), calDay: today(),
+  q: '', done: false, who: store.get('who', store.get('mineOnly') ? store.get('myName', '') : ''), colors: store.get('colors', {}), far: false, full: false, fold: store.get('fold', false),
+};
+let listener = () => {};
+export const onChange = f => { listener = f; };
+export const changed = () => listener();
+export const persist = (k, v) => { if (!S.demo) store.set(k, v); };
+
+export const myName = () => S.demo ? S.demoName : store.get('myName', '');
+export const setMyName = n => { if (S.demo) S.demoName = n; else store.set('myName', n); };
+const sorted = xs => [...new Set(xs)].sort((a, b) => a.localeCompare(b, 'ko'));
+export const people = () => { const me = myName(), s = sorted([...S.groups.flatMap(owners), me].filter(Boolean)); return me ? [me, ...s.filter(n => n !== me)] : s; };
+// 분류: 직접 적은 분류(cats). 안 적은 일은 시트나 캘린더 이름으로 나눈다(catOf)
+export const cats = () => sorted(S.groups.map(g => g.cat).filter(Boolean));
+export const catOf = g => g.cat || sourceOf((g.items.find(i => i.kind === 'sheet') || g.items[0]).src).name;
+export const allCats = () => sorted([...cats(), ...S.groups.map(catOf)]);
+export const names = () => S.by === 'cat' ? allCats() : people();
+export const keysOf = g => S.by === 'cat' ? [catOf(g)] : owners(g);
+// 처음 보는 이름에는 남는 색을 주고 기억해 두어 나중에 바뀌지 않게 한다. 사람과 분류는 따로 센다
+export function colorOf(name, by = S.by) {
+  const key = (by === 'cat' ? 'c:' : '') + name;
+  if (!S.colors[key]) {
+    const used = Object.keys(S.colors).filter(k => k.startsWith('c:') === (by === 'cat')).map(k => S.colors[k]), count = c => used.filter(x => x === c).length;
+    setColor(name, PALETTE.reduce((a, b) => count(b) < count(a) ? b : a), by);
+  }
+  return S.colors[key];
+}
+export function setColor(name, c, by) { S.colors = { ...S.colors, [(by === 'cat' ? 'c:' : '') + name]: c }; persist('colors', S.colors); }
+export const colorFor = g => { const k = keysOf(g)[0]; return k ? colorOf(k) : '#77776c'; };
+export const writable = c => ['owner', 'writer'].includes(c.accessRole);
+export const viewCals = () => S.cals.filter(c => S.calPick ? S.calPick.view.includes(c.id) : c.selected || c.primary);
+export const calDefault = c => S.calPick ? S.calPick.on.includes(c.id) : c.primary;
+export function sourceOf(id) {
+  const s = S.sheets.findIndex(x => x.id === id); if (s >= 0) return { kind: 'sheet', name: S.sheets[s].name };
+  const c = S.cals.findIndex(x => 'cal:' + x.id === id); return { kind: 'cal', name: S.cals[c]?.name || '캘린더' };
+}
+export const targets = () => [
+  ...S.cals.filter(c => writable(c) && (c.primary || viewCals().includes(c))).map(c => ({ id: 'cal:' + c.id, name: c.name, kind: 'cal', cal: c, on: calDefault(c) })),
+  ...S.sheets.map(s => ({ id: s.id, name: s.name, kind: 'sheet', cfg: s, on: s.on }))];
+
+/* ---------- 불러오기 ---------- */
+let loadNo = 0;
+export async function load() {
+  const no = ++loadNo, errors = []; S.loading = true; changed();
+  const fail = (name, e) => { if (e instanceof G.AuthError) S.needLogin = true; else errors.push((name ? name + ': ' : '') + e.message); return []; };
+  try {
+    S.cals = await G.listCalendars();
+    const me = S.cals.find(c => c.primary); if (me && !S.demo) store.set('email', me.id);
+    const jobs = viewCals().map(c => G.listEvents(c.id, S.from, S.to).then(es => es.map(e => C.eventToItem(e, c))).catch(e => fail(c.name, e)));
+    const books = new Map(); for (const s of S.sheets) books.set(s.ssId, [...(books.get(s.ssId) || []), s]);
+    for (const [ssId, cfgs] of books) jobs.push(loadBook(ssId, cfgs, fail));
+    const items = (await Promise.all(jobs)).flat();
+    if (no !== loadNo) return;
+    S.items = items; S.at = Date.now();
+    if (!S.demo) store.set('cache', { items, cals: S.cals, at: S.at });
+  } catch (e) { if (no !== loadNo) return; fail('', e); }
+  S.errors = errors; S.loading = false; S.groups = C.groupItems(S.items); changed();
+}
+async function loadBook(ssId, cfgs, fail) {
+  try {
+    const info = await G.sheetInfo(ssId), live = [];
+    for (const c of cfgs) { const t = info.tabs.find(t => t.gid === c.gid); if (t) live.push([c, t]); else fail(c.name, new Error('탭이 삭제되었습니다. 연결 화면에서 다시 연결해 주세요.')); }
+    if (!live.length) return [];
+    const data = await G.readTabs(ssId, live.map(([, t]) => t.name));
+    return live.flatMap(([c, t], i) => G.headerChanged(data[i], c) ? fail(c.name, new Error('열 구성이 바뀌었습니다. 연결 화면에서 열을 다시 연결해 주세요.')) : C.rowsToItems(data[i], t.merges, c));
+  } catch (e) { return cfgs.flatMap(c => fail(c.name, e)); }
+}
+export function restoreCache() { const c = store.get('cache'); if (c && store.get('email')) { S.items = c.items; S.cals = c.cals; S.at = c.at; S.groups = C.groupItems(S.items); } }
+export function ensureRange(from, to) { if (from >= S.from && to <= S.to) return; if (from < S.from) S.from = from; if (to > S.to) S.to = to; load(); }
+
+/* ---------- 고르기 ---------- */
+export const covers = (g, day) => !!g.date && (g.date === day || (!!g.until && g.date <= day && day <= g.until));
+export function visible(find = S.q) {
+  const q = find.trim().toLowerCase();
+  return S.groups.filter(g => (S.done || !g.done) && (!S.who || keysOf(g).includes(S.who))
+    && (!q || `${g.title} ${g.owner} ${g.cat} ${g.memo} ${g.items.map(i => sourceOf(i.src).name).join(' ')}`.toLowerCase().includes(q)));
+}
+export const owners = g => g.owner.split(/\s*[,/·]\s*/).filter(Boolean);
+export const byTime = (a, b) => a.time.localeCompare(b.time) || a.title.localeCompare(b.title);
+
+/* ---------- 저장 ---------- */
+// 저장 작업 하나. 실패하면 같은 job을 다시 돌려 실패한 곳만 저장한다
+export const newJob = () => ({ eventId: crypto.randomUUID().replace(/-/g, ''), ok: new Set(), tries: 0, errs: {} });
+export async function runJob(job, { d, ch = {}, edits = [], to = [] }, onStatus = () => {}) {
+  job.errs = {};
+  const run = async (id, f) => {
+    if (job.ok.has(id)) return; onStatus(id, '저장 중');
+    try { await f(); job.ok.add(id); onStatus(id, '저장됨'); }
+    catch (e) { if (e instanceof G.AuthError) S.needLogin = true; job.errs[id] = e.message; onStatus(id, '실패'); }
+  };
+  // 같은 파일의 두 탭에 동시에 쓰지 않도록 차례로 저장한다
+  for (const i of edits) await run(i.src, () => patchItem(i, ch));
+  for (const t of to) await run(t.id, () => t.kind === 'cal' ? G.createEvent(t.cal.id, d, job.eventId) : G.appendRow(t.cfg, d, job.tries > 0));
+  job.tries++;
+  return !Object.keys(job.errs).length;
+}
+export function validate(d, hasCal) {
+  if (!d.title) return '할 일을 적어 주세요.';
+  if (!d.date && hasCal) return '캘린더에 저장하려면 날짜가 필요합니다.';
+  if (d.end && (!d.time || d.end <= d.time)) return '끝 시간은 시작 시간보다 늦어야 합니다.';
+  return '';
+}
+const patchItem = (i, ch) => i.kind === 'cal' ? G.patchEvent(i.src.slice(4), i, ch) : G.patchRow(S.sheets.find(s => s.id === i.src), i, ch);
+// 날짜만 옮기기. 되돌릴 때 같은 항목을 찾도록 저장 위치로 찾는다
+export const same = g => S.groups.find(x => x.items.some(i => g.items.some(j => i.src === j.src && (i.eventId ? i.eventId === j.eventId : i.row === j.row))));
+export const canMove = g => !!g.date && !g.done && g.items.every(i => i.canEdit && !i.dateMerged);
+export async function moveTo(g, date) { const job = newJob(); await runJob(job, { d: {}, ch: { date }, edits: g.items }); await load(); return Object.entries(job.errs).map(([id, m]) => `${sourceOf(id).name}: ${m}`); }
+export async function setDone(g, done) {
+  const errs = [];
+  for (const i of g.items.filter(i => i.canDone && i.done !== done)) try { await patchItem(i, { done }); } catch (e) { if (e instanceof G.AuthError) S.needLogin = true; errs.push(`${sourceOf(i.src).name}: ${e.message}`); }
+  await load(); return errs;
+}

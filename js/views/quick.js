@@ -1,0 +1,53 @@
+// 맨 위 한 줄 입력과 저장
+import { S, today, targets, newJob, runJob, validate, load } from '../state.js';
+import { $, $$, esc, toast } from '../ui.js';
+import { dateText } from './rows.js';
+import { makeEntry } from './entry.js';
+import { openEditor } from './editor.js';
+
+let picked = new Set(), sig = '', entry = null;
+const day = () => S.calDay;
+export const chosen = () => targets().filter(t => picked.has(t.id));
+
+export function mountQuick(root) {
+  root.innerHTML = `<form id="qform" autocomplete="off"><div class="qline"><input id="quick" maxlength="500" aria-label="할 일 입력. 날짜, 시간, 담당을 함께 적을 수 있습니다"><button id="qsave">추가</button></div><button type="button" id="qclose" aria-label="입력 닫기" title="닫기">✕</button><div class="qopen"><div id="qcal" class="cal" role="group" aria-label="날짜 고르기"></div>
+    <div class="qside"><div id="qread" class="read"></div><div class="qx"><button type="button" class="link" id="qplaces" aria-expanded="false" aria-controls="qto">저장할 곳 바꾸기</button><button type="button" id="qmore" class="link">자세히 쓰기</button></div><div id="qto" role="group" aria-label="저장할 곳" hidden></div></div></div></form>`;
+  entry = makeEntry({ input: $('#quick'), out: $('#qread'), cal: $('#qcal'), day, places: () => chosen().length }); sig = '';
+  // 쓸 때만 펼친다. 쓰던 글이 있으면 접지 않고, 누르던 것이 밀리지 않게 클릭이 끝난 뒤 접는다
+  for (const ev of ['focusin', 'input', 'click']) $('#qform').addEventListener(ev, () => setOpen(true));
+  document.addEventListener('click', e => { if (!e.composedPath().includes($('#qform')) && !$('#quick')?.value) setOpen(false); });
+  $('#qform').onkeydown = e => { if (e.key === 'Escape') { setOpen(false); $('#quick').blur(); } };
+  $('#qclose').onclick = e => { e.stopPropagation(); setOpen(false); };
+  $('#qmore').onclick = () => openEditor({ draft: entry.read(), picked: chosen().map(t => t.id), onSaved: entry.clear });
+  $('#qto').onclick = e => { const b = e.target.closest('button'); if (!b) return; const id = b.dataset.to; picked.has(id) ? picked.delete(id) : picked.add(id); drawTargets(); entry.draw(); };
+  $('#qplaces').onclick = e => { const b = $('#qto'); b.hidden = !b.hidden; e.target.setAttribute('aria-expanded', !b.hidden); };
+  $('#qform').onsubmit = e => { e.preventDefault(); submitEntry(entry, $('#qform')); };
+  drawQuick();
+}
+// 접혀 있을 때는 짧게, 펼치면 쓰는 법을 보여 준다
+const hint = () => { const d = day(), on = $('#qform').classList.contains('open'); $('#quick').placeholder = d !== today() ? (on ? `${dateText(d)}에 추가` : `${+d.slice(5, 7)}/${+d.slice(8)}에 추가`) : on ? '예: 내일 오후 3시 예산 회의' : '할 일 추가'; };
+const setOpen = v => { const f = $('#qform'); if (!f || f.classList.contains('open') === v) return; f.classList.toggle('open', v); if (!v && !$('#quick').value) entry.clear(); hint(); };
+export function drawQuick() {
+  if (!entry) return;
+  const s = JSON.stringify(targets().map(t => [t.id, t.name, t.on]));
+  if (s !== sig) { sig = s; picked = new Set(targets().filter(t => t.on).map(t => t.id)); drawTargets(); }
+  hint();
+  entry.draw();
+}
+// 시간표의 빈 시간을 눌렀을 때: 이미 쓰던 글은 두고 시간만 바꾼다
+export function quickAt(time) {
+  const q = $('#quick'); q.value = time + ' ' + q.value.replace(/^(오전|오후) \d{1,2}시\s*/, ''); entry.setDate(''); q.focus(); q.setSelectionRange(q.value.length, q.value.length); scrollTo({ top: 0 });
+}
+function drawTargets() {
+  $('#qto').innerHTML = targets().map(t => `<button type="button" class="tog" data-to="${esc(t.id)}" aria-pressed="${picked.has(t.id)}">${esc(t.name)}</button>`).join('');
+}
+export async function submitEntry(en, form) {
+  const d = en.read(), to = chosen(), bad = validate(d, to.some(t => t.kind === 'cal')) || (!to.length && '저장할 곳을 하나 이상 골라 주세요.');
+  if (bad) { toast(bad); en.input.focus(); return; }
+  const btn = $('[id=qsave],[id=csave]', form), all = $$('input,button', form), job = newJob(); all.forEach(x => x.disabled = true); btn.textContent = '저장 중';
+  const ok = await runJob(job, { d, to });
+  all.forEach(x => x.disabled = false); btn.textContent = '추가';
+  if (ok) { en.clear(); toast(`${dateText(d.date)} ‘${d.title}’을(를) ${job.ok.size}곳에 저장했습니다.${S.demo ? ' 예시라서 실제 시트와 캘린더에는 들어가지 않습니다.' : ''}`); if (en.input.isConnected) en.input.focus({ preventScroll: true }); if (form.id === 'qform') setOpen(false); }
+  else openEditor({ draft: d, picked: to.map(t => t.id), job, onSaved: en.clear });
+  if (job.ok.size) load();
+}
