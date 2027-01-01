@@ -1,5 +1,6 @@
 // 시작, 화면 전환, 공통 클릭 처리
 import * as G from './google.js';
+import { watchDrop } from './views/importer.js';
 import { store } from './store.js';
 import { drawLogo } from './logo.js';
 import { syncMarks, refreshSite, S, load, onChange, restoreCache, persist } from './state.js';
@@ -61,6 +62,7 @@ function welcome(err) {
 }
 // 다른 기기에서 체크하고 돌아오면 바로 맞춘다
 document.addEventListener('visibilitychange', () => { if (!document.hidden && S.at && !S.demo && G.loggedIn()) { refreshSite(); syncMarks().catch(() => {}); } });
+watchDrop();
 const actions = { refresh: load, close: closeDialog, login: () => G.login(), demo: startDemo, exitdemo: () => location.reload() };
 document.addEventListener('keydown', e => {
   if (e.ctrlKey || e.metaKey || e.altKey || e.isComposing || e.target.closest('input,textarea,select,dialog')) return;

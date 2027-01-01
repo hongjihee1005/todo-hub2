@@ -1,0 +1,65 @@
+// 공문·PDF·사진에서 할 일 만들기: 읽기 → 확인하고 고치기 → 저장
+import { findTasks } from '../notice.js';
+import { readFile, ACCEPT } from '../read-file.js';
+import { S, today, targets, newJob, runJob, validate, load, myName } from '../state.js';
+import { weekday } from '../core.js';
+import { $, $$, esc, toast, openDialog, closeDialog, dlgHead } from '../ui.js';
+
+let turn = 0;
+export function openImporter({ files = [], picked = targets().filter(t => t.on).map(t => t.id) } = {}) {
+  const ts = targets(); let rows = [], scan = false;
+  const el = openDialog(`${dlgHead('파일에서 할 일 만들기')}<form autocomplete="off" class="imp">
+    <label class="drop" for="i-file"><b>파일이나 사진 고르기</b><span>공문(HWPX, HWP), PDF, 워드, 사진을 읽습니다. 여기에 끌어 놓거나 화면 캡처를 붙여 넣어도 됩니다.</span></label><input type="file" id="i-file" accept="${ACCEPT}" multiple>
+    <p class="sub">파일은 이 기기 안에서만 읽고 어디에도 보내거나 저장하지 않습니다.</p>
+    <details id="i-src"><summary>글로 붙여 넣기</summary><textarea id="i-text" rows="6" aria-label="공문이나 메시지 내용" placeholder="공문 내용이나 메시지를 붙여 넣으세요"></textarea><button type="button" class="btn" id="i-find">할 일 찾기</button></details>
+    <p id="i-step" role="status"></p><div id="i-list"></div>
+    <div id="i-save" hidden><p class="lead">저장할 곳</p><div id="i-to">${ts.map(t => `<label class="check"><input type="checkbox" name="to" value="${esc(t.id)}" ${picked.includes(t.id) ? 'checked' : ''}><span>${esc(t.name)}</span></label>`).join('') || '<p class="none">저장할 시트나 캘린더가 없습니다. 설정에서 먼저 연결해 주세요.</p>'}</div><p class="msg bad" role="alert"></p><button class="btn main wide"></button></div></form>`, 'wide');
+  const fm = $('form', el), step = t => { $('#i-step').textContent = t; }, btn = $('.main', fm), live = n => n === turn && fm.isConnected;
+  const count = () => { const n = rows.filter(r => r.on && !r.saved).length; btn.textContent = n ? `${n}개 저장` : '저장할 일을 골라 주세요'; btn.disabled = !n; };
+  const draw = () => {
+    $('#i-list').innerHTML = rows.length ? `<ul class="ilist">${rows.map((r, n) => `<li class="${r.saved ? 'saved' : ''}" data-n="${n}"><input type="checkbox" data-f="on" aria-label="저장하기" ${r.on ? 'checked' : ''} ${r.saved ? 'disabled' : ''}><div><textarea rows="1" data-f="title" aria-label="할 일" maxlength="300" ${r.saved ? 'disabled' : ''}>${esc(r.title)}</textarea>
+      <span class="iw"><input type="date" data-f="date" aria-label="날짜" value="${esc(r.date)}" ${r.saved ? 'disabled' : ''}><b>${r.date ? `(${weekday(r.date)})` : ''}</b><input type="time" data-f="time" aria-label="시간" value="${esc(r.time)}" ${r.saved ? 'disabled' : ''}></span>${r.memo ? `<small>${esc(r.memo)}</small>` : ''}${r.err ? `<small class="bad">${esc(r.err)}</small>` : ''}${r.saved ? '<small class="good">저장했습니다</small>' : ''}</div></li>`).join('')}</ul>` : '';
+    $('#i-save').hidden = !rows.length; $$('.ilist textarea', fm).forEach(grow); count();
+  };
+  const grow = x => { x.style.height = 'auto'; x.style.height = x.scrollHeight + 'px'; };
+  const find = (text, more = []) => {
+    const { tasks } = findTasks(text, today()); rows = tasks.map(t => ({ ...t, job: newJob() })); draw();
+    const past = tasks.filter(t => t.date < today()).length;
+    step([tasks.length ? `할 일 ${tasks.length}개를 찾았습니다. 날짜를 확인하고 저장하세요.` : text.trim() ? '날짜가 적힌 할 일을 찾지 못했습니다. 아래 ‘읽은 글’에서 내용을 확인해 주세요.' : '글자를 찾지 못했습니다.', past && '지난 날짜와 날짜의 뜻이 분명하지 않은 것은 골라 두지 않았습니다.', scan && '사진은 글자를 잘못 읽을 수 있으니 날짜를 꼭 원본과 비교해 주세요.', ...more].filter(Boolean).join(' '));
+    if (text.trim()) { $('#i-src summary').textContent = '읽은 글 보기'; if (!tasks.length) $('#i-src').open = true; }
+  };
+  const read = async list => {
+    if (!list.length) return; const no = ++turn, out = [], bad = []; rows = []; scan = false; draw(); btn.disabled = true;
+    for (const f of list) {
+      const head = list.length > 1 ? f.name + ': ' : ''; step(head + '읽는 중');
+      try { const t = await readFile(f, m => live(no) && step(head + m)); if (!live(no)) return; out.push(String(t)); scan ||= !!t.scan; if (t.skipped) bad.push(`${f.name}은(는) 길어서 ${t.skipped}쪽을 읽지 못했습니다.`); }
+      catch (e) { if (!live(no)) return; bad.push(`${f.name}: ${/fetch|import/i.test(e.message) ? '읽는 도구를 불러오지 못했습니다. 인터넷 연결을 확인해 주세요.' : e.message}`); }
+    }
+    // 파일마다 공문 제목이 다르므로 따로 찾아 합친다
+    $('#i-text').value = out.join('\n\n'); if (!out.length) return step(bad.join(' '));
+    if (out.length === 1) return find(out[0], bad);
+    const all = out.flatMap(t => findTasks(t, today()).tasks); find(out.join('\n'), bad); rows = all.map(t => ({ ...t, job: newJob() })); draw(); step([`파일 ${out.length}개에서 할 일 ${all.length}개를 찾았습니다. 날짜를 확인하고 저장하세요.`, ...bad].join(' '));
+  };
+  $('#i-file').onchange = e => { read([...e.target.files]); e.target.value = ''; };
+  $('#i-find').onclick = () => { turn++; scan = false; find($('#i-text').value); };
+  fm.onpaste = e => { const fs = [...e.clipboardData.files]; if (fs.length) { e.preventDefault(); read(fs); } };
+  $('#i-list').oninput = e => { const li = e.target.closest('li'), k = e.target.dataset.f, r = li && rows[li.dataset.n]; if (!r) return; r[k] = k === 'on' ? e.target.checked : e.target.value; if (k === 'date') $('b', li).textContent = r.date ? `(${weekday(r.date)})` : ''; if (k === 'title') grow(e.target); if (k !== 'on' && !r.on) { r.on = true; $('[data-f=on]', li).checked = true; } count(); };
+  fm.onsubmit = async e => {
+    e.preventDefault(); const msg = $('.msg', fm), to = $$('[name=to]:checked', fm).map(x => ts.find(t => t.id === x.value)), todo = rows.filter(r => r.on && !r.saved); msg.textContent = '';
+    if (!to.length) return void (msg.textContent = '저장할 곳을 하나 이상 골라 주세요.');
+    const doc = r => ({ title: r.title.replace(/\s*\n\s*/g, ' ').trim(), date: r.date, time: r.time, end: r.end > r.time && r.time ? r.end : '', owner: myName(), cat: '', memo: r.memo, done: false });
+    const wrong = todo.map(r => validate(doc(r), to.some(t => t.kind === 'cal'))).find(Boolean); if (wrong) return void (msg.textContent = wrong);
+    const lock = $$('input,textarea,button', fm); lock.forEach(x => x.disabled = true); let n = 0;
+    for (const r of todo) { btn.textContent = `${todo.length}개 중 ${++n}개째 저장 중`; r.err = ''; if (await runJob(r.job, { d: doc(r), to })) r.saved = true; else r.err = Object.values(r.job.errs).join(' / '); }
+    lock.forEach(x => x.disabled = false); const ok = todo.filter(r => r.saved).length; if (ok) load(); if (!fm.isConnected) return;
+    if (ok === todo.length) { closeDialog(); toast(`할 일 ${ok}개를 저장했습니다.${S.demo ? ' 예시라서 실제 시트와 캘린더에는 들어가지 않습니다.' : ''}`); } else { draw(); msg.textContent = `${todo.length - ok}개를 저장하지 못했습니다. 다시 누르면 실패한 것만 저장합니다.`; }
+  };
+  if (files.length) read(files);
+}
+// 화면 어디에나 파일을 끌어 놓으면 연다
+export function watchDrop() {
+  const has = e => [...(e.dataTransfer?.types || [])].includes('Files');
+  addEventListener('dragover', e => { if (has(e)) { e.preventDefault(); document.body.classList.add('dropping'); } });
+  addEventListener('dragleave', e => { if (!e.relatedTarget) document.body.classList.remove('dropping'); });
+  addEventListener('drop', e => { document.body.classList.remove('dropping'); if (!has(e)) return; e.preventDefault(); if ($('#board') || S.groups.length || S.at) openImporter({ files: [...e.dataTransfer.files] }); });
+}
