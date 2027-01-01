@@ -19,7 +19,7 @@ export function drawWall() {
   if (!cal || !wide() || !$('#wdate')) return;
   const t = today(), d = S.calDay, all = visible(''), now = all.filter(g => !g.done && covers(g, t)).length, late = all.filter(g => g.tracked && !g.done && g.date && (g.until || g.date) < t).length;
   $('#wdate').innerHTML = `<b>${md(d)}</b><span>${weekday(d)}요일</span>`;
-  $('#wsum').innerHTML = S.at ? `<span>오늘 남은 일<b>${now}</b></span>${late ? `<button id="wlate">밀린 일<b>${late}</b></button>` : ''}` : '';
+  $('#wsum').innerHTML = S.at ? `<span>${now ? `오늘 남은 일<b>${now}</b>` : S.groups.some(g => g.done && covers(g, t)) ? '오늘 할 일을 모두 마쳤습니다' : '오늘은 할 일이 없습니다'}</span>${late ? `<button id="wlate">밀린 일<b>${late}</b></button>` : ''}` : '';
   // 오늘 일 가운데 얼마나 했는지 분필 선으로 보인다
   const mine = S.groups.filter(g => g.canDone && covers(g, t) && (!S.who || keysOf(g).includes(S.who))), did = mine.filter(g => g.done).length, bar = $('#wbar');
   bar.hidden = !S.at || !mine.length; bar.style.setProperty('--p', mine.length ? did / mine.length : 0); bar.setAttribute('aria-label', `오늘 할 일 ${mine.length}개 가운데 ${did}개를 마쳤습니다`); bar.title = bar.getAttribute('aria-label');

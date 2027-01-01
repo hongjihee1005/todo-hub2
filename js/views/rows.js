@@ -42,6 +42,10 @@ export function again(g) {
 export const undoAct = (jobs, after) => ({ label: '되돌리기', ms: 12000, run: async () => { toast('되돌리는 중입니다.'); const bad = await undoJobs(jobs); toast(bad.length ? bad.join(' / ') : '방금 저장한 것을 되돌렸습니다.'); if (!bad.length) after?.(); } });
 export const list = (gs, short) => `<ul class="list">${gs.map(g => row(g, short)).join('')}</ul>`;
 
+// 불러온 일이 하나도 없을 때(처음 쓰는 사람): 무엇을 하면 되는지 알려 준다
+export const fresh = () => !!S.at && !S.loading && !S.groups.length;
+export const hello = () => `<div class="hello"><h2>아직 할 일이 없습니다</h2><p>학교에서 함께 쓰는 구글 시트를 연결하면 날짜가 있는 할 일이 여기에 모입니다. 직접 적어도 됩니다.</p><p class="hb"><button class="btn main" data-act="tolink">시트 연결하기</button><button class="btn" data-act="write">할 일 쓰기</button></p></div>`;
+
 export async function tick(id, done, box) {
   const g = S.groups.find(x => x.id === id); if (!g) return; box.disabled = true;
   const errs = await setDone(g, done);

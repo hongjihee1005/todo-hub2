@@ -24,7 +24,7 @@ const grp = (k, title, now, html) => `<details class="grp" data-g="${k}" ${opene
 let tone = ''; // 색 목록을 펼쳐 둔 이름
 const palette = (by, title, sub, all) => `<section><h2>${title}</h2><p class="sub">${sub}</p><ul class="pal" data-by="${by}">${all.map(n => `<li><details ${tone === by + n ? 'open' : ''}><summary data-tone="${esc(by + n)}"><span class="own" style="--c:${colorOf(n, by)}">${esc(n)}</span></summary><span role="group" aria-label="${esc(n)} 색">${PALETTE.map((c, i) => `<button class="swb" data-name="${esc(n)}" data-color="${c}" style="--c:${c}" aria-label="색 ${i + 1}" aria-pressed="${colorOf(n, by) === c}"></button>`).join('')}</span></details></li>`).join('') || '<li class="none">할 일을 불러오면 나옵니다.</li>'}</ul></section>`;
 
-export function mountConnect(root) { root.innerHTML = '<div id="connect"></div>'; drawConnect(); }
+export function mountConnect(root) { root.innerHTML = '<h1 class="sh">설정</h1><div id="connect"></div>'; drawConnect(); }
 export function drawConnect() {
   const el = $('#connect'); if (el.contains(document.activeElement) && document.activeElement.id === 'myname') return;
   el.innerHTML = `${S.demo ? '<p class="demo">지금은 예시 데이터입니다. 여기서 쓴 내용은 실제 시트와 캘린더에 저장되지 않습니다.</p>' : ''}

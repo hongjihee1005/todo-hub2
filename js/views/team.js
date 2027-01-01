@@ -3,7 +3,7 @@ import { S, today, visible, covers, byTime, names, keysOf, colorOf, ensureRange,
 import { addDays, dayDiff, fromISO } from '../core.js';
 import { $, $$, esc, wide } from '../ui.js';
 import { store } from '../store.js';
-import { list, md, dateText } from './rows.js';
+import { list, md, dateText, fresh as none, hello } from './rows.js';
 import { openShare } from './share.js';
 import { quickWith } from './quick.js';
 
@@ -24,6 +24,7 @@ export function drawTeam() {
   const t = today(), sat = addDays(t, 6 - fromISO(t).getDay()), by = S.by in TITLE ? S.by : 'owner';
   $('#tname').textContent = `${TITLE[by]} 할 일`; $('#tdone').textContent = S.done ? '완료 숨기기' : '완료 보기';
   if (S.loading && !S.at) { $('#tabs').innerHTML = ''; $('#team').innerHTML = '<p class="none">불러오는 중입니다.</p>'; return; }
+  if (none()) { $('#tabs').innerHTML = ''; $('#team').innerHTML = hello(); return; }
   const box = { late: [], now: [], week: [], next: [], old: [] }; let more = 0;
   for (const g of visible('').sort(order)) {
     const last = g.until || g.date;

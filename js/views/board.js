@@ -3,7 +3,7 @@ import { S, today, visible, covers, byTime, ensureRange, persist } from '../stat
 import { addDays, dayDiff, fromISO } from '../core.js';
 import { $, esc, wide } from '../ui.js';
 import { store } from '../store.js';
-import { list, md, dateText } from './rows.js';
+import { list, md, dateText, fresh, hello } from './rows.js';
 import { quickToggle } from './quick.js';
 import { openShare } from './share.js';
 import { openBulk } from './bulk.js';
@@ -32,6 +32,7 @@ function drawBoard() {
   const title = now ? '이번 주 할 일' : `${sun.slice(0, 7) === sat.slice(0, 7) ? `${md(sun).slice(0, -1)}~${+sat.slice(8)}일` : `${+sun.slice(5, 7)}/${+sun.slice(8)}~${+sat.slice(5, 7)}/${+sat.slice(8)}`} 할 일`, gs = visible().sort(order), part = (k, h, xs) => xs.length ? `<section class="p-${k}"><h3>${h}</h3>${list(xs)}</section>` : '';
   $('#head').textContent = S.q.trim() ? '찾은 할 일' : title;
   if (S.loading && !S.at) return void ($('#board').innerHTML = '<p class="none">불러오는 중입니다.</p>');
+  $('#view').classList.toggle('fresh', fresh() && !S.q.trim()); if (fresh() && !S.q.trim()) return void ($('#board').innerHTML = hello());
   let html = '', more = 0;
   $('#view').classList.toggle('finding', !!S.q.trim());
   if (S.q.trim()) html = `<p class="sub">완료한 일도 함께 찾습니다. 캘린더는 ${S.from.slice(0, 4) < t.slice(0, 4) ? S.from.slice(0, 4) + '년 ' : ''}${md(S.from)}부터 ${md(S.to)}까지 불러온 일정에서 찾습니다.${S.who ? ` 지금은 ‘${esc(S.who)}’만 봅니다.` : ''}</p>` + (gs.length ? list(gs) : '<p class="none">찾는 할 일이 없습니다. 다른 말로 찾아 보세요.</p>') + (S.from > yearAgo() ? `<button class="link" id="year" ${S.loading ? 'disabled' : ''}>지난 1년에서도 찾기</button>` : '');
@@ -41,7 +42,7 @@ function drawBoard() {
     const on = days.map(d => gs.filter(g => covers(g, d) && !past(g)));
     for (const g of gs) if (!g.date) next.push(g); else if (g.date > sat) { if (now && isSoon(g)) soon.push(g); else if (S.far || dayDiff(sat, g.date) <= (g.plan ? 7 : 31)) next.push(g); else more++; }
     $('#view').style.setProperty('--cols', days.map((d, i) => d === t ? (on[i].length > 8 ? '2.7fr' : '1.55fr') : d < t && !on[i].length && now ? '.38fr' : !on[i].length && (i === 0 || i === 6) ? '.62fr' : '1fr').join(' '));
-    html = `<div class="plan">${days.map((d, i) => `<section data-d="${d}" class="${d === t ? `now${on[i].length > 8 ? ' two' : ''}` : d < t ? 'gone' : ''} ${d === S.calDay ? 'on' : ''}">${on[i].length ? list(on[i], true) : ''}<button class="pad" data-add="${d}" tabindex="-1" aria-label="${dateText(d)}에 할 일 추가"></button></section>`).join('')}</div>
+    html = `<div class="plan">${days.map((d, i) => `<section data-d="${d}" class="${d === t ? `now${on[i].length > 8 ? ' two' : ''}` : d < t ? 'gone' : ''} ${d === S.calDay ? 'on' : ''}">${on[i].length ? list(on[i], true) : d === t ? '<p class="rest">오늘은 남은 할 일이 없습니다.</p>' : ''}<button class="pad" data-add="${d}" tabindex="-1" aria-label="${dateText(d)}에 할 일 추가"></button></section>`).join('')}</div>
       <div class="low">${part('past', `밀린 일 <b>${late.length}</b>`, late)}${soon.length ? `<section class="p-soon"><h3>곧 마감</h3>${list(soon, 'soon')}</section>` : ''}${next.length || more ? `<section class="p-next"><h3>다가오는 업무</h3>${list(next)}${more ? `<button class="link" id="far">그 뒤 업무 ${more}개 더 보기</button>` : ''}</section>` : ''}</div>`; more = 0;
   } else {
     const late = [], soon = [], days = new Map(), next = [];

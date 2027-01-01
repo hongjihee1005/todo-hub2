@@ -95,7 +95,7 @@ async function alarm() {
 }
 setInterval(alarm, 15e3); setTimeout(alarm, 3e3);
 watchDrop();
-const actions = { refresh: load, news: openNews, close: closeDialog, login: () => G.login(), demo: startDemo, exitdemo: () => location.reload() };
+const actions = { tolink: () => { openGroup('link'); location.hash = '#connect'; }, write: quickToggle, refresh: load, news: openNews, close: closeDialog, login: () => G.login(), demo: startDemo, exitdemo: () => location.reload() };
 document.addEventListener('keydown', e => {
   if (e.ctrlKey || e.metaKey || e.altKey || e.isComposing || e.target.closest('input,textarea,select,dialog')) return;
   if (e.key === 'n' || e.key === 'ㅜ') { e.preventDefault(); S.view === 'month' && matchMedia('(min-width:621px)').matches ? addHere() : S.view !== 'connect' && quickToggle(); } else if (e.key === '/' && $('#q')) { e.preventDefault(); if ($('#q').hidden) $('#find').click(); else $('#q').focus(); }

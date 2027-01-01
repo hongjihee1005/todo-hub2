@@ -651,3 +651,22 @@ html:not(.wide) #strip .now b,html:not(.wide) #strip .now[aria-pressed=true] b{b
  main:is(.m-week,.m-month,.m-team){padding-bottom:calc(96px + env(safe-area-inset-bottom))}body:has(#fab) #toast{bottom:calc(76px + env(safe-area-inset-bottom))}
 }
 @media (max-width:620px){#fab{z-index:10}body:has(.dd[aria-expanded=true]) #fab{z-index:7}}
+
+/* ---------- 창은 모두 칠판 머리와 흰 종이 ---------- */
+.dlg-h{position:sticky;top:0;z-index:4;margin:-24px -28px 18px;padding:10px 20px 14px 28px;background:var(--wall);color:var(--chalk);box-shadow:inset 0 -4px var(--wood)}.dlg-h .x{color:var(--dust);padding:0 8px;border-radius:8px}.dlg-h .x:hover{background:var(--rub);color:var(--chalk)}.dlg-h :focus-visible{outline-color:var(--wood)}
+dialog.small{border-top:6px solid var(--wall)}dialog{box-shadow:0 20px 60px #0004}
+@media (min-width:621px){dialog.side{width:min(600px,calc(100vw - 32px));height:auto;max-height:calc(100dvh - 48px);margin:auto;border-radius:18px}dialog.side textarea#s-text,dialog.side.share textarea{min-height:18rem}dialog.side .btn.main.wide{box-shadow:none}}
+@media (max-width:620px){.dlg-h{margin:-18px -20px 16px;padding:8px 12px 12px 20px}dialog.small{border-radius:16px;margin:auto;width:calc(100vw - 32px)}}
+/* 설정 */
+.sh{font-family:Title,Pretendard,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;font-weight:900;letter-spacing:-.035em}.wide .sh{font-size:1.75rem;margin:20px 0 14px}
+html:not(.wide) .sh{margin:0 calc(50% - 50vw) 18px;padding:2px max(20px,50vw - 50%) 14px;background:var(--wall);color:var(--chalk);box-shadow:inset 0 -4px var(--wood);font-size:1.375rem}html:not(.wide) main.m-connect #notes:empty{display:none}
+.wide #connect{background:var(--sheet);border-radius:14px;box-shadow:0 1px 2px #1f5b4514,0 10px 28px #1f5b450f;padding:6px 28px 10px}.wide #connect .demo{padding-top:16px;margin-bottom:6px}.wide #connect .grp:first-of-type{border-top:0}.wide #connect .grp:last-of-type{border-bottom:0}.grp>summary:hover b{color:var(--key)}.grp[open]>summary b{color:var(--key)}.wide #connect .grp{border-color:var(--line)}
+.wide #connect :is(.dlist input,.btn:not(.main):not(.del)){background:var(--soft);box-shadow:none}.wide #connect :is(.conn .btn,.dlist .btn){background:none}
+@media (max-width:620px){.h-connect .menu{padding-right:8px}}
+/* 처음 쓸 때의 빈 화면 */
+.hello{max-width:34rem;margin:0;padding:34px 36px 32px;background:var(--wall);color:var(--chalk);border-radius:16px;box-shadow:inset 0 0 0 6px var(--wood)}.hello h2{font-family:Title,Pretendard,sans-serif;font-weight:900;font-size:1.625rem;letter-spacing:-.03em}.hello p{margin-top:8px;color:var(--dust)}.hb{display:flex;flex-wrap:wrap;gap:10px;margin-top:20px!important}.hello .btn.main:not(#n){background:var(--chalk)!important;color:#1f5b45!important}.hello .btn:not(.main){background:none;color:var(--chalk);box-shadow:inset 0 0 0 1.5px #ffffff59}.hello .btn:not(.main):hover{background:var(--rub)}.hello :focus-visible{outline-color:var(--wood)}
+.wide .fresh :is(#strip,#untimed,#tt,#ttbtn,#wmenu,#find,.mh){display:none!important}.wide .fresh .hello{order:3;margin-top:14px}.wide #team .hello{margin-top:4px}.wide #team:has(.hello){overflow:visible}
+html:not(.wide) .fresh .head{display:none}html:not(.wide) .hello{margin-top:22px;padding:28px 24px 26px}html:not(.wide) #team>.none{padding-top:22px}
+.rest{padding:14px 0 0;color:var(--sub);font-size:.9375rem}
+@media (max-width:620px){.top :is(.views a,.tools a):hover{color:var(--sub)}}
+.wide #connect .btn:not(.main):not(.del){background:var(--soft)!important}.wide #connect :is(.conn,.dlist) .btn{background:none!important}
