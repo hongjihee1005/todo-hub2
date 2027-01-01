@@ -730,7 +730,17 @@ details.to:not(.dest)>summary{display:flex;align-items:center;gap:7px;list-style
  /* 폰의 알림: 아래 메뉴 바로 위의 낮은 띠 */
  #toast.on{left:12px;right:12px;width:auto;max-width:none;transform:none;min-height:48px;padding:0 6px 0 16px;gap:8px;font-size:.9375rem;line-height:1.35;bottom:calc(68px + env(safe-area-inset-bottom))!important}#toast span{flex:1;padding:8px 0}#toast button{padding:0 10px;min-height:44px;white-space:nowrap}
  /* 폰 위쪽: 그림 옆에 글자 */
- .top #filter .dd{display:flex;align-items:center;gap:4px;width:auto!important;min-width:44px;height:44px;padding:0 6px!important;white-space:nowrap;border-radius:10px}.top #filter .dd em{display:block!important;font-size:.875rem;line-height:1.4;letter-spacing:-.02em;max-width:5em;overflow:hidden;text-overflow:ellipsis}.top #filter .dd svg{width:1.05rem;height:1.05rem;flex:none}}
+ .top #filter .dd{display:flex;align-items:center;gap:4px;width:auto!important;min-width:44px;height:44px;padding:0 6px!important;white-space:nowrap;border-radius:10px}.top #filter .dd em{display:block!important;font-size:.875rem!important;line-height:1.4;letter-spacing:-.02em;max-width:5em;overflow:hidden;text-overflow:ellipsis}.top #filter .dd svg{width:1.05rem;height:1.05rem;flex:none}}
 @media (max-width:374px){.top #filter .dd svg{display:none}}
 html:not(.wide) :is(#day,.mh,.tmh) .chip{color:var(--chalk)}html:not(.wide) :is(#day,.mh,.tmh) .chip>*{color:inherit;opacity:1}html:not(.wide) :is(#day,.mh,.tmh) .chip .own::before{background:color-mix(in srgb,var(--c) 52%,#fff)}
-@media (max-width:620px){.edit .fr:has(#notime){position:relative}.edit .fr .tm{padding-right:1.9rem}.edit .fr #notime{position:absolute;right:-6px;top:7px;min-width:2.1rem;padding:0}.edit .ef:not(.ask) .link{font-size:min(.9375rem,16px);padding:0 2px}}
+@media (max-width:620px){.edit .fr:has(#notime){position:relative}.edit .fr .tm{padding-right:1.5rem}.edit .fr .tm{flex-wrap:nowrap}.edit .fr .tp{flex-wrap:wrap}.edit .fr .ie{flex-wrap:nowrap}.edit .tp input{flex:none}:root[data-size=l] .edit .tp input{width:4.75rem;font-size:.875rem}:root[data-size=xl] .edit .tp input{width:4.9rem;font-size:.9rem}:root[data-size=xl] .edit .fr .tp{row-gap:6px}.edit .fr #notime{position:absolute;right:-4px;top:3px;min-width:1.6rem;padding:0}.edit .ef:not(.ask) .link{font-size:min(.9375rem,16px);padding:0 2px}}
+/* 2차 점검 */
+#tabs [aria-selected=true]{box-shadow:none}
+@media (max-width:1320px){.wide .v-month{gap:1.5rem}.wide #grid button{padding-inline:3px}.wide #grid b{margin-left:3px}.wide #grid .ev>.tint{-webkit-line-clamp:3}}
+@media (min-width:621px){html:not(.wide) #strip button{gap:14px}}
+.wide #board .plan .item .o{text-align:left}
+.wide #connect :is(.conn,.dlist) .btn:not(.main):not(.del){background:none!important}
+.nowline span{background:var(--room,var(--bg))}html:not(.wide) .nowline span{background:var(--bg)}
+@media (max-width:380px){.edit .dt input{width:6.3rem}}
+.ef .lost:not(:empty){flex:1 0 100%;order:-2;margin:0;line-height:1.45}.ef:has(.msg:not(:empty)) .lost,.ef.ask .lost,.ef .lost:empty{display:none}
+@media (max-width:380px){:root[data-size=xl] .edit .fr .adds{grid-template-columns:repeat(3,auto);justify-content:start;gap:0 18px}}

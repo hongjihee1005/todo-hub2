@@ -199,8 +199,14 @@ export function validate(d, hasCal) {
 }
 // 적었지만 그 시트에 열이 없어 저장되지 않을 내용을 미리 알린다
 const LABEL = { date: '날짜', time: '시간', owner: '담당', cat: '분류', dept: '부서', memo: '메모' };
-export const lostNote = (to, ds) => to.filter(t => t.kind === 'sheet').map(t => [t.name, Object.keys(LABEL).filter(k => t.cfg.cols[k] == null && ds.some(d => d[k]))]).filter(([, ks]) => ks.length)
-  .map(([n, ks]) => `‘${n}’ 시트에는 ${ks.map(k => LABEL[k]).join(', ')} 열이 없어 그 내용은 저장되지 않습니다.${ks.includes('memo') ? ' 장소, 전화, 링크, 파일 주소는 메모 열에 함께 저장됩니다.' : ''}`).join(' ');
+// 시트에는 시작 시간만 적는다. 끝 시간은 적을 열이 없다
+const missing = (cfg, has) => { const ks = Object.keys(LABEL).filter(k => cfg.cols[k] == null && has(k)); return has('end') && !ks.includes('time') ? [...ks, 'end'] : ks; };
+const lostLine = (n, all, tail) => { const ks = all.filter(k => k !== 'end'); return [ks.length && `‘${n}’ 시트에는 ${ks.map(k => LABEL[k]).join(', ')} 열이 없어 ${tail}`, all.includes('end') && `‘${n}’ 시트에는 시작 시간만 저장됩니다.`].filter(Boolean).join(' '); };
+export const lostNote = (to, ds) => to.filter(t => t.kind === 'sheet').map(t => [t.name, missing(t.cfg, k => ds.some(d => d[k]))]).filter(([, ks]) => ks.length)
+  .map(([n, ks]) => `${lostLine(n, ks, '그 내용은 저장되지 않습니다.')}${ks.includes('memo') ? ' 장소, 전화, 링크, 파일 주소는 메모 열에 함께 저장됩니다.' : ''}`).join(' ');
+// 이미 있는 할 일을 고칠 때: 바꾼 칸(keys)을 그 항목에 적을 수 있는지, 적지 못하는 것이 있으면 무엇인지
+export const stores = (i, k) => i.kind === 'cal' || (k !== 'end' && k !== 'remind' && S.sheets.find(s => s.id === i.src)?.cols[k] != null);
+export const lostEdit = (items, keys, tail = '그 내용은 저장되지 않습니다.') => [...new Set(items.filter(i => i.kind === 'sheet').map(i => { const cfg = S.sheets.find(s => s.id === i.src), ks = cfg ? missing(cfg, k => keys.includes(k)) : []; return ks.length ? lostLine(sourceOf(i.src).name, ks, tail) : ''; }).filter(Boolean))].join(' ');
 // 파일 주소는 메모에 적으므로, 메모를 적을 곳이 하나라도 있어야 올린다
 export const keepsMemo = (to, edits = []) => to.some(t => t.kind === 'cal' || t.cfg.cols.memo != null) || edits.some(i => i.kind === 'cal' || S.sheets.find(s => s.id === i.src)?.cols.memo != null);
 const patchItem = (i, ch) => i.kind === 'cal' ? G.patchEvent(i.src.slice(4), i, ch, S.cals.find(c => 'cal:' + c.id === i.src)?.defaults) : G.patchRow(S.sheets.find(s => s.id === i.src), i, ch);

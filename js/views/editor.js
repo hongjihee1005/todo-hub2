@@ -1,7 +1,7 @@
 // 자세히 입력·수정 창
 import { addDays, fromISO, weekday, span12 } from '../core.js';
 import { store } from '../store.js';
-import { S, today, people, cats, depts, addDept, colorOf, targets, sourceOf, newJob, runJob, validate, load, changed, lostNote, canDelete, removeTask, seriesOf, remindOn, keepsMemo, persist, undoEdit } from '../state.js';
+import { S, today, people, cats, depts, addDept, colorOf, targets, sourceOf, newJob, runJob, validate, load, changed, lostNote, canDelete, removeTask, seriesOf, remindOn, keepsMemo, persist, undoEdit, stores, lostEdit } from '../state.js';
 import { $, $$, esc, toast, openDialog, closeDialog } from '../ui.js';
 import { copyText, mailTag, fillMail } from './share.js';
 import { deptList } from './depts.js';
@@ -38,7 +38,7 @@ export function openEditor({ g, draft, picked = [], job = newJob(), onSaved = ()
     <div class="fr g" id="e-more"><span class="fl">${pic('plus')}추가</span><div class="adds">${Object.keys(EXTRA).filter(k => k !== 'rep' || !g).map(k => `<button type="button" data-add="${k}">${pic(k === 'rep' ? 'repeat' : k)}${EXTRA[k]}</button>`).join('')}</div></div>
     ${g ? `<div class="fr"><span class="fl">${pic('save')}저장</span><div class="at">${g.items.map(i => `<span>${srcTag(i.src)}${i.canEdit ? '' : `<small>${i.site ? '사이트에서 가져온 일정은 보기 전용입니다' : i.auto ? '자동으로 읽는 시트는 보기 전용입니다' : i.plan ? '월별 계획표는 보기 전용입니다' : '보기 권한만 있어 수정되지 않습니다'}</small>`}${st(i.src)}</span>`).join('')}</div></div>` : ''}
     ${ts.length ? `<details class="to ${g ? '' : 'dest'}" ${g ? '' : 'hidden'}><summary>${g ? '다른 곳에도 추가' : `${pic('save')}<span id="e-where"></span>`}</summary><div>${ts.map(t => `<label class="check"><input type="checkbox" name="to" value="${esc(t.id)}" ${picked.includes(t.id) ? 'checked' : ''}>${srcTag(t.id)}${st(t.id)}</label>`).join('')}</div></details>` : ''}
-    <p class="sub lost" role="status"></p><div class="ef">${g ? `<button type="button" class="link erase">${tab('trash', '삭제')}</button><button type="button" class="link" id="e-again">${tab('plus', '새로 만들기')}</button><button type="button" class="link" id="e-tell" aria-label="${canSend ? '카톡 등에 보내기' : '전달 글 복사'}">${tab('send', canSend ? '카톡 등' : '글 복사')}</button>${mailTag('e-mail', 'link')}` : ''}<p class="msg bad" role="alert"></p><button class="btn main">${g ? '수정 저장' : '저장'}</button></div></form>`, 'edit');
+    <div class="ef"><p class="sub lost" role="status"></p>${g ? `<button type="button" class="link erase">${tab('trash', '삭제')}</button><button type="button" class="link" id="e-again">${tab('plus', '새로 만들기')}</button><button type="button" class="link" id="e-tell" aria-label="${canSend ? '카톡 등에 보내기' : '전달 글 복사'}">${tab('send', canSend ? '카톡 등' : '글 복사')}</button>${mailTag('e-mail', 'link')}` : ''}<p class="msg bad" role="alert"></p><button class="btn main">${g ? '수정 저장' : '저장'}</button></div></form>`, 'edit');
   const fm = $('form', root), btn = $('.main', fm), msg = $('.msg', fm), all = $$('input,select,textarea,button:not(.main,.x)', fm), dirty = () => { fm.dataset.dirty = 1; };
   const grow = x => { x.style.height = 'auto'; x.style.height = x.scrollHeight + 'px'; };
   const drawDate = () => { const d = $('#e-date').value; $('#e-wd').textContent = d ? `(${weekday(d)})` : ''; $$('.jump button', fm).forEach(b => b.setAttribute('aria-pressed', d === jump(b.dataset.d))); };
@@ -117,7 +117,7 @@ export function openEditor({ g, draft, picked = [], job = newJob(), onSaved = ()
   drawGo();
   // 저장할 곳은 이름만 보이게 접어 두고, 하나도 안 골랐으면 펼친다
   const drawWhere = () => { const w = $('#e-where', fm), xs = $$('[name=to]:checked', fm).map(x => ts.find(t => t.id === x.value).name); if (!w) return; w.textContent = xs.length ? `${xs.join(', ')}에 저장` : '저장할 곳을 골라 주세요'; if (!xs.length) $('.dest', fm).open = true; };
-  const drawLost = () => { drawWhere(); const d = Object.fromEntries(KEYS.map(k => [k, k === 'memo' ? memo() : $('#e-' + k).value.trim()])); $('.lost', fm).textContent = lostNote($$('[name=to]:checked', fm).map(x => ts.find(t => t.id === x.value)), [d]); };
+  const drawLost = () => { drawWhere(); const d = Object.fromEntries(KEYS.map(k => [k, k === 'memo' ? memo() : $('#e-' + k).value.trim()])); $('.lost', fm).textContent = lostNote($$('[name=to]:checked', fm).map(x => ts.find(t => t.id === x.value)), [d]) || (g ? lostEdit(g.items.filter(i => i.canEdit), KEYS.filter(k => d[k] !== (v[k] || ''))) : ''); };
   drawLost(); fm.addEventListener('click', () => drawLost());
   fm.oninput = e => { dirty(); drawWho(); drawDate(); drawRep(); drawLost(); drawGo(); if (e.target.matches('textarea')) grow(e.target); };
   fm.onsubmit = async e => {
@@ -125,8 +125,8 @@ export function openEditor({ g, draft, picked = [], job = newJob(), onSaved = ()
     const read = () => Object.fromEntries(KEYS.map(k => [k, k === 'memo' ? memo() : (k === 'title' ? $('#e-title').value.replace(/\s*\n\s*/g, ' ') : $('#e-' + k).value).trim()])), diff = d => g ? Object.fromEntries(KEYS.filter(k => d[k] !== (v[k] || '')).map(k => [k, d[k]])) : {};
     const extra = () => ({ done: false, ...(!g && { remind: rings() }), ...(rep() && { repeat: rep() }) }), ring = () => g && bell && rings() !== rang ? { remind: rings() } : {};
     let d = { ...read(), ...extra() }, ch = { ...diff(d), ...ring() };
-    const to = $$('[name=to]:checked', fm).map(x => ts.find(t => t.id === x.value)), edits = g && Object.keys(ch).length ? g.items.filter(i => i.canEdit && (Object.keys(ch).some(k => !['cat', 'dept', 'remind'].includes(k)) || (ch.cat != null && holds('cat', i)) || (ch.dept != null && holds('dept', i)) || ('remind' in ch && i.kind === 'cal'))) : [];
-    msg.textContent = validate(d, to.some(t => t.kind === 'cal') || edits.some(i => i.kind === 'cal')) || (!to.length && !edits.length ? (g ? locked ? '보기 전용이라 여기서 고칠 수 없습니다. 원래 시트나 캘린더에서 고치거나, ‘다른 곳에도 추가’로 옮겨 적어 주세요.' : ch.cat != null || ch.dept != null ? `이 시트에는 ${NAMED[ch.cat != null ? 'cat' : 'dept']} 열이 연결되어 있지 않습니다. 시트에 ‘${NAMED[ch.cat != null ? 'cat' : 'dept']}’ 열을 만들고 설정의 ‘열 연결’에서 골라 주세요.` : '바뀐 내용이 없습니다.' : '저장할 곳을 아직 모릅니다. 설정의 ‘저장할 곳’을 확인해 주세요.') : '');
+    const to = $$('[name=to]:checked', fm).map(x => ts.find(t => t.id === x.value)), edits = g ? g.items.filter(i => i.canEdit && Object.keys(ch).some(k => stores(i, k))) : [];
+    msg.textContent = validate(d, to.some(t => t.kind === 'cal') || edits.some(i => i.kind === 'cal')) || (!to.length && !edits.length ? (g ? locked ? '보기 전용이라 여기서 고칠 수 없습니다. 원래 시트나 캘린더에서 고치거나, ‘다른 곳에도 추가’로 옮겨 적어 주세요.' : ch.cat != null || ch.dept != null ? `이 시트에는 ${NAMED[ch.cat != null ? 'cat' : 'dept']} 열이 연결되어 있지 않습니다. 시트에 ‘${NAMED[ch.cat != null ? 'cat' : 'dept']}’ 열을 만들고 설정의 ‘열 연결’에서 골라 주세요.` : Object.keys(ch).length ? '적을 열이 없어 저장하지 않았습니다. 시트에 열을 만들어 설정의 ‘열 연결’에서 고르거나, ‘다른 곳에도 추가’로 캘린더에 함께 적어 주세요.' : '바뀐 내용이 없습니다.' : '저장할 곳을 아직 모릅니다. 설정의 ‘저장할 곳’을 확인해 주세요.') : '');
     if (!msg.textContent && $('#e-url').value.trim() && $('#e-url').value !== had.url && !safeUrl($('#e-url').value)) msg.textContent = '링크는 https:// 로 시작하는 인터넷 주소로 적어 주세요.';
     if (!msg.textContent && !pick && $('#e-file').value.trim() && $('#e-file').value !== had.file && !safeUrl($('#e-file').value)) msg.textContent = '파일 칸에 주소가 없습니다. ‘드라이브 찾기’나 ‘내 기기’로 파일을 붙이거나 칸을 비워 주세요.';
     if (!msg.textContent && $('#e-roll').value !== had.roll && !keepsMemo(to, edits)) msg.textContent = '메모 열이 없는 시트라서 회수표를 저장할 수 없습니다.';
@@ -138,7 +138,8 @@ export function openEditor({ g, draft, picked = [], job = newJob(), onSaved = ()
     delete fm.dataset.dirty; const ok = await runJob(job, { d, ch, edits, to }, status);
     if (job.ok.size && d.dept) parts(d.dept).forEach(addDept);
     if (ok) { const at = [...job.ok].map(id => sourceOf(id).name).join(', '), only = edits.length && !to.length; // 고치기만 했으면 어디로 갔는지 알려 주고 되돌릴 수 있게 한다
-      toast(only && ch.date ? moved(d.title, ch.date) : only ? `${brief(d.title)}을(를) 고쳤습니다. 저장한 곳: ${at}` : !edits.length ? `${d.date ? day1(d.date) + ' ' : ''}${brief(d.title)}을(를) ${at}에 추가했습니다` : `${at}에 저장했습니다`, !edits.length ? undoAct([job]) : only && !('remind' in ch) ? backAct(undoEdit(edits, ch)) : null); if (fm.isConnected) closeDialog(); onSaved(); } else { showFailure(); if (S.needLogin) changed(); }
+      const lost = lostEdit(edits, Object.keys(ch), '빼고 저장했습니다.'); // 일부만 적었으면 빠진 것을 알린다
+      toast(only && ch.date ? moved(d.title, ch.date) + (lost && `. ${lost}`) : only ? `${brief(d.title)}을(를) 고쳤습니다. ${lost || `저장한 곳: ${at}`}` : !edits.length ? `${d.repeat ? repeatText(d.date, d.repeat) + ' ' : d.date ? day1(d.date) + ' ' : ''}${brief(d.title)}을(를) ${at}에 추가했습니다` : `${at}에 저장했습니다`, !edits.length ? undoAct([job]) : only && !('remind' in ch) ? backAct(undoEdit(edits, ch)) : null); if (fm.isConnected) closeDialog(); onSaved(); } else { showFailure(); if (S.needLogin) changed(); }
     if (job.ok.size) load();
   };
 }

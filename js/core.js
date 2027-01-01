@@ -16,7 +16,7 @@ export const monthGrid = ym => {
 // 앞말의 받침에 맞춰 조사를 고른다: fit('‘회의’을(를)') → '‘회의’를'
 const tail = w => { const c = w.replace(/[^가-힣A-Za-z0-9]+$/, '').at(-1) || ''; if (/[가-힣]/.test(c)) return (c.charCodeAt(0) - 0xac00) % 28; if (/[0-9]/.test(c)) return { 1: 8, 7: 8, 8: 8, 0: 1, 3: 1, 6: 1 }[c] || 0; return /[lr]/i.test(c) ? 8 : /[mn]/i.test(c) ? 1 : 0; };
 const JOSA = { '을(를)': ['을', '를'], '은(는)': ['은', '는'], '이(가)': ['이', '가'], '와(과)': ['과', '와'] };
-export const fit = s => s.replace(/(\S+?)(을\(를\)|은\(는\)|이\(가\)|와\(과\)|\(으\)로)/g, (_, w, j) => { const t = tail(w); return w + (JOSA[j] ? JOSA[j][t ? 0 : 1] : t && t !== 8 ? '으로' : '로'); });
+export const fit = s => s.replace(/(\S+?)(을\(를\)|은\(는\)|이\(가\)|와\(과\)|\(으\)로)/g, (_, w, j) => { const t = tail(w); return w + (/[’)]$/.test(w) ? '\u2060' : '') + (JOSA[j] ? JOSA[j][t ? 0 : 1] : t && t !== 8 ? '으로' : '로'); });
 export const weekday = iso => WD[fromISO(iso).getDay()];
 const valid = (y, m, d) => { const t = new Date(y, m - 1, d); return t.getMonth() === m - 1 && t.getDate() === d ? `${y}-${pad(m)}-${pad(d)}` : ''; };
 

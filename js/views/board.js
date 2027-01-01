@@ -54,7 +54,8 @@ function drawBoard() {
       else if (!g.date) next.push(g);
       else if (g.date > sat) { if (S.far || dayDiff(sat, g.date) <= (g.plan ? 7 : 31)) next.push(g); else more++; }
     }
-    const show = xs => xs.map(([d, xs]) => `<section class="p-day" data-d="${d}"><h3>${dateText(d)}${d === t ? ' <b>오늘</b>' : d === addDays(t, 1) ? ' 내일' : ''}</h3>${list(xs, true)}</section>`).join('');
+    if (now && S.who && !days.has(t) && !(dayShown() && S.calDay === t)) days.set(t, []); // 골라 보는 중에는 오늘 일이 없다는 것도 알려 준다
+    const show = xs => xs.map(([d, xs]) => `<section class="p-day" data-d="${d}"><h3>${dateText(d)}${d === t ? ' <b>오늘</b>' : d === addDays(t, 1) ? ' 내일' : ''}</h3>${xs.length ? list(xs, true) : '<p class="rest">남은 일이 없습니다</p>'}</section>`).join('');
     const all = [...days].sort(([a], [b]) => a.localeCompare(b)), near = soon.length ? `<section class="p-soon"><h3>곧 마감</h3>${list(soon, 'soon')}</section>` : '', week = show(all.filter(([d]) => d <= t)) + near + show(all.filter(([d]) => d > t));
     const few = late.length > 4 && !S.lateAll; // 밀린 일이 많아도 오늘이 멀어지지 않게 세 개만 먼저 보인다
     html = (late.length ? `<section class="p-past"><h3>밀린 일 <b>${late.length}</b></h3>${list(few ? late.slice(0, 3) : late)}${few ? `<button class="link" id="lateall">밀린 일 ${late.length - 3}개 더 보기</button>` : ''}</section>` : '') + (week || `<p class="none">이 주에는 ${dayShown() ? '다른 날' : '남은'} 할 일이 없습니다.</p>`) + (next.length || more ? '<h2 class="up">다가오는 업무</h2>' : '') + (next.length ? `<div class="p-next">${list(next)}</div>` : '');
