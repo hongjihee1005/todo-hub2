@@ -461,9 +461,9 @@ html:not(.wide) .head{margin-top:0!important;padding-top:14px!important;border:0
 
 /* ---------- PC: 왼쪽 칠판, 오른쪽 흰 방 ---------- */
 .wide{scroll-padding-top:20px}
-.wide #app:has(>header){display:grid;grid-template-columns:calc(17.5rem + max(0px,50vw - 950px)) minmax(0,1fr);min-height:100dvh}
+.wide #app:has(>header){display:grid;grid-template-columns:calc(17.5rem + max(0px,50vw - 55.9rem)) minmax(0,1fr);min-height:100dvh}
 .wide header{position:sticky;top:0;height:100dvh;box-shadow:inset -5px 0 var(--wood);overflow-y:auto;scrollbar-width:thin;scrollbar-color:#ffffff40 transparent}
-.wide .top{max-width:none;min-height:100%;flex-flow:row wrap;align-content:flex-start;gap:0;padding:18px 25px 14px calc(20px + max(0px,50vw - 950px))}
+.wide .top{max-width:none;min-height:100%;flex-flow:row wrap;align-content:flex-start;gap:0;padding:18px 25px 14px calc(20px + max(0px,50vw - 55.9rem))}
 .wide .brand{flex:1;font-size:1.0625rem}.wide #turn{margin-right:-8px}
 #wday{flex:1 0 100%;margin-top:18px}#wdate{font-size:1.125rem;line-height:1.3;color:var(--dust)}#wdate b{display:block;font-size:2.25rem;line-height:1.2;letter-spacing:-.03em;color:var(--chalk)}
 #wcal{margin:14px -6px 0}#wcal .ch b{order:-1;margin-right:auto;padding-left:6px;font-size:.9375rem;font-weight:400;color:var(--dust)}#wcal .arrow{width:34px;min-height:34px;height:34px;color:var(--dust)}#wcal .arrow:hover{background:var(--rub)}#wcal small{color:var(--dust)}
@@ -476,7 +476,7 @@ html:not(.wide) .head{margin-top:0!important;padding-top:14px!important;border:0
 .wide #people button{min-height:2.2rem;padding:0 10px;border-radius:8px}.wide #people button:is(:hover,:focus-visible){background:var(--rub)}.wide #people [aria-pressed=true]{background:var(--rub)}.wide #people hr{border-color:#ffffff2e;margin:6px 10px;width:auto}
 .wide #people .own{overflow:hidden;text-overflow:ellipsis}.wide #people .own::before{background:color-mix(in srgb,var(--c) 50%,#fff);filter:none}
 .wide .top .tools{margin:14px -10px 0}.wide .top .tools a{flex:1}
-.wide main{width:100%;max-width:calc(1620px + 4rem);margin:0;padding:18px 2rem 48px}
+.wide main{width:100%;max-width:calc(95.3rem + 4rem);margin:0;padding:18px 2rem 48px}
 .wide #qbox{position:relative}.wide #qbox .qopen{z-index:8}.wide .m-week #qbox,.wide main.m-week #qbox{max-width:46rem}
 .wide #notes:not(:empty){margin-top:12px}.wide #notes .demo{font-size:.9375rem}.wide #notes .btn{min-height:2rem;padding:0 10px;background:none;color:var(--key);font-weight:700}
 .wide #day>.mh :is(h1,#late,#soon),.wide #dcal,.wide #wmore{display:none}.wide .mh :is(.chip,.step .now){color:var(--ink)}
@@ -677,3 +677,15 @@ html:not(.wide) .fresh .head{display:none}html:not(.wide) .hello{margin-top:22px
 .ghost.tint{background:var(--sheet,var(--bg));color:var(--ink);box-shadow:inset 5px 0 var(--c),0 10px 30px #0005;padding-left:18px;rotate:-1.2deg}
 /* 잰 값 맞춤: 칠판 위 글자 대비 4.5 이상, 폰 단추 높이 36px 이상 */
 :root{--wood:#f0c383}#tabs small{opacity:1}@media (max-width:620px){#day #late,#day #soon{height:36px}}
+
+/* ---------- 드문 상황 ---------- */
+/* 아주 넓은 모니터: 글자와 칸을 함께 키운다(1920에서 그대로, 2940에서 약 1.25배) */
+@media (min-width:1921px){html{font-size:calc(17px + (100vw - 1920px)*.0042)}html[data-size=l]{font-size:calc(19.2px + (100vw - 1920px)*.0042)}html[data-size=xl]{font-size:calc(21.8px + (100vw - 1920px)*.0042)}}
+.wide .plan section{min-height:max(14rem,min(30rem,100dvh - 32rem))}
+/* 로그인, 오류, 바뀐 일 안내 */
+.wide #notes p{margin-bottom:10px}.wide #notes .warn{background:var(--sheet);border-radius:12px;padding:12px 18px;box-shadow:inset 5px 0 var(--red),0 0 0 1px var(--line)}.wide #notes .news .btn{padding-left:0}
+#notes .btn{display:inline;min-height:0;padding-block:6px!important;line-height:inherit}html:not(.wide) #notes .news .btn{padding-left:0}
+.tg{grid-template-columns:6.4rem repeat(var(--n),minmax(12rem,1fr))}
+#filter[hidden]+.menu{margin-left:auto!important}
+.nowline{right:auto;width:5.6rem}
+@media (min-width:621px){.ev>.tint{white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-height:1.35}}
