@@ -40,14 +40,14 @@ export function drawTeam() {
   if (!cols.length) { $('#tabs').innerHTML = ''; $('#team').innerHTML = '<p class="none">남은 할 일이 없습니다.</p>'; return; }
   const key = { owner: '@', cat: '#' }[by], fresh = n => key && n && !/\s/.test(n) ? `<button class="tnew" data-new="${esc(key + n)}" aria-label="${esc(n)} 할 일 추가" title="${esc(n)} 할 일 추가"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>` : '';
   const far = more ? `<button class="link" id="tfar">그 뒤 업무 ${more}개 더 보기</button>` : '', lines = (k, xs) => list(xs, k === 'now'), el = $('#team'), x = el.scrollLeft;
-  el.className = by === 'owner' ? 'own1' : '';
+  el.className = by === 'owner' ? 'own1' : ''; el.style.removeProperty('--c');
   if (wide()) {
     $('#tabs').innerHTML = '';
     el.innerHTML = `<div class="tg" style="--n:${cols.length}"><div class="tl0"></div>${cols.map(n => `<h2 style="--c:${color(n)}"><span>${esc(n || NONE[by])}</span><small>${left(n)}개</small>${fresh(n)}</h2>`).join('')}
       ${ROWS.map(([k, name, sub]) => `<h3 class="t-${k}">${name}${sub ? `<small>${sub}</small>` : ''}</h3>${cols.map(n => { const xs = mine(n, box[k]); return `<div class="t-${k}${k === ROWS.at(-1)[0] ? ' end' : ''}" style="--c:${color(n)}" role="group" aria-label="${esc(n || NONE[by])}, ${name}">${xs.length ? lines(k, xs) : ''}</div>`; }).join('')}`).join('')}</div>${far}`;
     el.scrollLeft = x; return;
   }
-  if (S.tab == null) S.tab = store.get('tab', cols[0]); const at = cols.includes(S.tab) ? S.tab : cols[0]; S.tab = at;
+  if (S.tab == null) S.tab = store.get('tab', cols[0]); const at = cols.includes(S.tab) ? S.tab : cols[0]; S.tab = at; el.style.setProperty('--c', color(at));
   const was = $('#tabs').scrollLeft;
   $('#tabs').innerHTML = cols.map(n => `<button role="tab" data-tab="${esc(n)}" aria-selected="${n === at}" aria-controls="team" tabindex="${n === at ? 0 : -1}" style="--c:${color(n)}">${esc(n || NONE[by])} <small>${left(n)}</small></button>`).join('');
   $('#tabs').scrollLeft = was; const on = $('#tabs [aria-selected=true]'), T = $('#tabs'); if (on.offsetLeft < T.scrollLeft || on.offsetLeft + on.offsetWidth > T.scrollLeft + T.clientWidth) T.scrollLeft = on.offsetLeft - 20;

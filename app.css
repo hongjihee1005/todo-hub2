@@ -577,7 +577,7 @@ html:not(.wide) #team section{margin-top:20px}html:not(.wide) #team h3{margin-bo
 /* 칠판: 메뉴, 날짜, 달력, 고르기, 설정이 어느 화면에서나 같은 자리 */
 .wide .top .views{order:0;margin:16px -10px 0}.wide #wday{order:1;margin-top:20px}.wide .top .views a{height:2.5rem;color:var(--dust)}.wide .top .views [aria-current]{background:var(--chalk);color:#1f5b45!important}.wide .top .views [aria-current] em{font-weight:700}
 #wdate{display:flex;align-items:baseline;gap:10px;white-space:nowrap}#wdate b{display:inline;font-size:2.125rem}#wdate span{font-size:1.0625rem}
-#wsum{display:flex;gap:16px;margin-top:2px;font-size:.9375rem;color:var(--dust)}#wsum b{color:var(--chalk);margin-left:3px}#wsum i,#wsum i b{font-style:normal;color:var(--wood)}
+#wsum{display:flex;gap:16px;margin-top:2px;font-size:.9375rem;color:var(--dust)}#wsum b{color:var(--chalk);margin-left:3px}#wlate,#wlate b{color:var(--wood)}#wlate:hover{text-decoration:underline;text-underline-offset:.25em}
 .wide #filter:not([hidden]){margin-top:16px;padding-top:14px;border-top:1px solid #ffffff26}#wcal{margin-top:10px}
 .wide .top .tools{border-top:1px solid #ffffff26}
 /* 입력 칸 */
@@ -633,3 +633,21 @@ html:not(.wide) #strip .now b,html:not(.wide) #strip .now[aria-pressed=true] b{b
 @media (max-width:620px){.edit .eh{margin-inline:-20px;padding-inline:20px}}
 #team h3 small{font-family:Pretendard,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;font-weight:400;letter-spacing:0}
 .edit .eh+.fr,.edit .eh+*+.fr{border-top:0!important;margin-top:0}
+
+/* ---------- 일이 아주 많을 때 ---------- */
+.wide #strip{position:sticky;top:0;z-index:3;background:var(--room)}
+/* 오늘 일이 아홉 개를 넘으면 오늘 칸을 넓혀 두 줄로 */
+.plan .two>.list{columns:2;column-gap:20px}.plan .two .item{break-inside:avoid}#board .plan .two .item+.item{border-top:0}#board .plan .two .item{border-bottom:1px solid light-dark(#cfe1d7,#30423a)}
+/* 장소는 늘 제목 아랫줄에 */
+.wide :is(.plan,.low,#team) .pl{display:block;margin:1px 0 0 -2px;font-size:.875rem;color:var(--sub)}.wide .low .p-next .pl{display:inline;margin-left:6px}#team .pl{margin-left:-2px}
+/* 담당별: 체크 칸은 그 칸의 색, 여럿이 맡은 일에만 이름을 적는다 */
+#team .item{--c:inherit!important}#team.own1 .item .o.many{display:block}#team.own1 .item .o.many::before{content:"담당 "}
+.wide #team{max-height:calc(100dvh - 9.5rem);overflow:auto}.tg h2{position:sticky;top:0;z-index:3}.tl0{z-index:4!important;top:0}
+.wide #team.own1 .item .o.many{flex:1 0 100%;order:3}
+@media (max-width:620px){
+ #late:not([hidden])+#soon{display:none}#lateall{width:100%;justify-content:center;border-top:1px solid var(--line);color:var(--red)}#board .p-past h3 b{margin-left:2px}
+ /* + 단추를 아래 줄 안으로: 할 일의 시각을 가리지 않는다 */
+ .menu,.h-week:has(#qform.open) .menu{padding-right:80px}#fab{width:54px;height:54px;right:14px;bottom:calc(4px + env(safe-area-inset-bottom));box-shadow:none}
+ main:is(.m-week,.m-month,.m-team){padding-bottom:calc(96px + env(safe-area-inset-bottom))}body:has(#fab) #toast{bottom:calc(76px + env(safe-area-inset-bottom))}
+}
+@media (max-width:620px){#fab{z-index:10}body:has(.dd[aria-expanded=true]) #fab{z-index:7}}

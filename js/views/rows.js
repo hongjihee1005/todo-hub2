@@ -31,7 +31,7 @@ export const block = (g, pos, small, slim) => `<div class="blk tint ${g.done ? '
 export function row(g, short) {
   const [w, cls] = when(g, short), acts = actions(infoOf(g), g.title), notes = [g.until && `${dateText(g.until)}까지`, g.partial && '일부만 완료', !g.done && g.state, rollText(g)].filter(Boolean);
   return `<li class="item tint ${g.done ? 'done' : ''} ${acts ? 'has' : ''}" style="--c:${colorFor(g)}">${check(g)}
-    <button class="open" data-open="${esc(g.id)}" title="${esc(g.items.map(i => sourceOf(i.src).name).join(', '))}"><span class="t">${esc(g.title)}${notes.map(x => ` <small>${esc(x)}</small>`).join('')}${place(g)}${glyph(g)}</span><span class="o">${tag(g)}</span><span class="w ${cls}">${esc(w)}</span></button>${acts ? `<span class="acts">${acts}</span>` : ''}</li>`;
+    <button class="open" data-open="${esc(g.id)}" title="${esc(g.items.map(i => sourceOf(i.src).name).join(', '))}"><span class="t">${esc(g.title)}${notes.map(x => ` <small>${esc(x)}</small>`).join('')}${place(g)}${glyph(g)}</span><span class="o ${owners(g).length > 1 ? 'many' : ''}">${tag(g)}</span><span class="w ${cls}">${esc(w)}</span></button>${acts ? `<span class="acts">${acts}</span>` : ''}</li>`;
 }
 // 지난 일을 새로 쓸 때의 내용. 반년이 넘은 일은 올해 같은 주 같은 요일로, 아니면 날짜를 비운다. 회수표는 처음부터 다시 센다
 export function again(g) {

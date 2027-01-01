@@ -12,12 +12,14 @@ function pick(d) {
   if (!['week', 'month'].includes(S.view)) return void (location.hash = '#week');
   changed(); ensureRange(addDays(d.slice(0, 7) + '-01', -7), addDays(d, 38));
 }
-export function mountWall() { cal = miniCal($('#wcal'), pick, d => ['week', 'month'].includes(S.view) ? pick(d) : cal.draw(d)); }
+// 밀린 일을 누르면 주간 화면의 그 목록으로 간다
+function toLate() { S.calDay = today(); S.month = S.calDay.slice(0, 7); if (S.view === 'week') changed(); else location.hash = '#week'; setTimeout(() => $('.p-past')?.scrollIntoView({ block: 'center' }), 60); }
+export function mountWall() { $('#wsum').onclick = e => { if (e.target.closest('#wlate')) toLate(); }; cal = miniCal($('#wcal'), pick, d => ['week', 'month'].includes(S.view) ? pick(d) : cal.draw(d)); }
 export function drawWall() {
   if (!cal || !wide() || !$('#wdate')) return;
   const t = today(), d = S.calDay, all = visible(''), now = all.filter(g => !g.done && covers(g, t)).length, late = all.filter(g => g.tracked && !g.done && g.date && (g.until || g.date) < t).length;
   $('#wdate').innerHTML = `<b>${md(d)}</b><span>${weekday(d)}요일</span>`;
-  $('#wsum').innerHTML = S.at ? `<span>오늘 남은 일<b>${now}</b></span>${late ? `<i>밀린 일<b>${late}</b></i>` : ''}` : '';
+  $('#wsum').innerHTML = S.at ? `<span>오늘 남은 일<b>${now}</b></span>${late ? `<button id="wlate">밀린 일<b>${late}</b></button>` : ''}` : '';
   // 오늘 일 가운데 얼마나 했는지 분필 선으로 보인다
   const mine = S.groups.filter(g => g.canDone && covers(g, t) && (!S.who || keysOf(g).includes(S.who))), did = mine.filter(g => g.done).length, bar = $('#wbar');
   bar.hidden = !S.at || !mine.length; bar.style.setProperty('--p', mine.length ? did / mine.length : 0); bar.setAttribute('aria-label', `오늘 할 일 ${mine.length}개 가운데 ${did}개를 마쳤습니다`); bar.title = bar.getAttribute('aria-label');
