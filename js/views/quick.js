@@ -64,6 +64,8 @@ export function quickToggle() { if ($('#qform').classList.contains('open')) retu
 export function quickAt(time) {
   const q = $('#quick'); q.value = time + ' ' + q.value.replace(/^(오전|오후) \d{1,2}시\s*/, ''); entry.setDate(''); setOpen(true); q.focus(); q.setSelectionRange(q.value.length, q.value.length); scrollTo({ top: 0 });
 }
+// 담당별 화면의 +: 이름을 뒤에 적어 두고 그 앞에 할 일을 쓰게 한다
+export function quickWith(tag) { const q = $('#quick'); if (!q.value.includes(tag)) q.value = q.value.replace(/\s*[@#][^\s@#]+$/, '') + ' ' + tag; quickToggle(); entry.draw(); q.focus({ preventScroll: true }); const at = q.value.length - tag.length - 1; q.setSelectionRange(at, at); scrollTo({ top: 0 }); }
 export async function submitEntry(en, form) {
   const typed = en.input.value, d = en.read(), to = chosen(), bad = validate(d, to.some(t => t.kind === 'cal')) || (!to.length && NO_PLACE);
   if (bad) { toast(bad); en.input.focus(); return; }

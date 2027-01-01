@@ -9,7 +9,7 @@ export const dayClass = iso => ['sun', '', '', '', '', '', 'sat'][fromISO(iso).g
 const ICON = { cal: 'M2 3.5h12V14H2zM2 6.5h12M5 1.5v3M11 1.5v3', sheet: 'M2 2h12v12H2zM2 6h12M2 10h12M7 2v12' };
 export const srcTag = id => { const s = sourceOf(id); return `<span class="src"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="${ICON[s.kind]}"/></svg>${esc(s.name)}</span>`; };
 // 색의 뜻을 글자로도 적는다. 분류로 볼 때는 분류와 담당을 함께
-const tag = g => esc([S.by === 'cat' && catOf(g), S.by === 'dept' && deptsOf(g).join(', '), owners(g).join(', ')].filter(Boolean).join(' / '));
+const tag = g => esc([S.view !== 'team' && S.by === 'cat' && catOf(g), S.view !== 'team' && S.by === 'dept' && deptsOf(g).join(', '), owners(g).join(', ')].filter(Boolean).join(' / '));
 export const clock = g => g.time ? span12(g.time, g.end) : g.timeText;
 
 // 언제인지. short: 날짜가 제목에 이미 있어 시간만 적으면 될 때. 늦은 일은 색뿐 아니라 글자로도 적는다
