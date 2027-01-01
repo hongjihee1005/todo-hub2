@@ -18,7 +18,6 @@ export const clock = g => g.time ? span12(g.time, g.end) : g.timeText;
 export const brief = t => `‘${t.length > 15 ? t.slice(0, 14).trim() + '…' : t}’`;
 export const day1 = iso => `${+iso.slice(5, 7)}/${+iso.slice(8)}\u00a0(${weekday(iso)})`;
 export const moved = (t, to) => `${brief(t)}을(를) ${day1(to)}\u2060로 옮겼습니다`;
-export const backAct = undo => ({ label: '되돌리기', run: async () => { toast('되돌리는 중입니다.'); const bad = await undo(); toast(bad.length ? bad.join(' / ') : '되돌렸습니다.'); } });
 
 // 언제인지. short: 날짜가 제목에 이미 있어 시간만 적으면 될 때. 늦은 일은 색뿐 아니라 글자로도 적는다
 function when(g, short) {

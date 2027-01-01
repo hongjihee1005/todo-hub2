@@ -1,7 +1,7 @@
 // 자세히 입력·수정 창
 import { addDays, fromISO, weekday, span12 } from '../core.js';
 import { store } from '../store.js';
-import { S, today, people, cats, depts, addDept, colorOf, targets, sourceOf, newJob, runJob, validate, load, changed, lostNote, canDelete, removeTask, seriesOf, remindOn, keepsMemo, persist, undoEdit, stores, lostEdit } from '../state.js';
+import { S, today, people, cats, depts, addDept, colorOf, targets, sourceOf, newJob, runJob, validate, load, changed, lostNote, canDelete, removeTask, seriesOf, remindOn, keepsMemo, persist, stores, lostEdit, shrinks } from '../state.js';
 import { $, $$, esc, toast, openDialog, closeDialog } from '../ui.js';
 import { copyText, mailTag, fillMail } from './share.js';
 import { deptList } from './depts.js';
@@ -9,7 +9,7 @@ import { timeBox, setTime } from './timebox.js';
 import { KINDS, yearEnd, repeatText } from '../repeat.js';
 import { hasRemind, remindBy, remindAt, canDrive, saveFile, AuthError } from '../google.js';
 import { INFO, pic, tab, split, join, dial, texts, safeUrl, readRoll, writeRoll, freshRoll } from '../info.js';
-import { srcTag, again, undoAct, dateText, backAct, brief, day1, moved } from './rows.js';
+import { srcTag, again, undoAct, dateText, brief, day1, moved } from './rows.js';
 // 폰에서는 공유 창을 열어 카카오톡 같은 앱을 고른다
 const canSend = !!navigator.share && matchMedia('(pointer:coarse)').matches;
 const WHEN = { eve: '전날 오후 6시', m60: '1시간 전', m10: '10분 전' }, EXTRA = { rep: '반복', cat: '분류', dept: '부서', ...INFO, roll: '회수표' }; // 쓸 때만 펼치는 칸
@@ -117,7 +117,7 @@ export function openEditor({ g, draft, picked = [], job = newJob(), onSaved = ()
   drawGo();
   // 저장할 곳은 이름만 보이게 접어 두고, 하나도 안 골랐으면 펼친다
   const drawWhere = () => { const w = $('#e-where', fm), xs = $$('[name=to]:checked', fm).map(x => ts.find(t => t.id === x.value).name); if (!w) return; w.textContent = xs.length ? `${xs.join(', ')}에 저장` : '저장할 곳을 골라 주세요'; if (!xs.length) $('.dest', fm).open = true; };
-  const drawLost = () => { drawWhere(); const d = Object.fromEntries(KEYS.map(k => [k, k === 'memo' ? memo() : $('#e-' + k).value.trim()])); $('.lost', fm).textContent = lostNote($$('[name=to]:checked', fm).map(x => ts.find(t => t.id === x.value)), [d]) || (g ? lostEdit(g.items.filter(i => i.canEdit), KEYS.filter(k => d[k] !== (v[k] || ''))) : ''); };
+  const drawLost = () => { drawWhere(); const d = Object.fromEntries(KEYS.map(k => [k, k === 'memo' ? memo() : $('#e-' + k).value.trim()])); $('.lost', fm).textContent = lostNote($$('[name=to]:checked', fm).map(x => ts.find(t => t.id === x.value)), [d]) || (g ? lostEdit(g.items.filter(i => i.canEdit), Object.fromEntries(KEYS.filter(k => d[k] !== (v[k] || '')).map(k => [k, d[k]]))) : ''); };
   drawLost(); fm.addEventListener('click', () => drawLost());
   fm.oninput = e => { dirty(); drawWho(); drawDate(); drawRep(); drawLost(); drawGo(); if (e.target.matches('textarea')) grow(e.target); };
   fm.onsubmit = async e => {
@@ -125,8 +125,9 @@ export function openEditor({ g, draft, picked = [], job = newJob(), onSaved = ()
     const read = () => Object.fromEntries(KEYS.map(k => [k, k === 'memo' ? memo() : (k === 'title' ? $('#e-title').value.replace(/\s*\n\s*/g, ' ') : $('#e-' + k).value).trim()])), diff = d => g ? Object.fromEntries(KEYS.filter(k => d[k] !== (v[k] || '')).map(k => [k, d[k]])) : {};
     const extra = () => ({ done: false, ...(!g && { remind: rings() }), ...(rep() && { repeat: rep() }) }), ring = () => g && bell && rings() !== rang ? { remind: rings() } : {};
     let d = { ...read(), ...extra() }, ch = { ...diff(d), ...ring() };
-    const to = $$('[name=to]:checked', fm).map(x => ts.find(t => t.id === x.value)), edits = g ? g.items.filter(i => i.canEdit && Object.keys(ch).some(k => stores(i, k))) : [];
-    msg.textContent = validate(d, to.some(t => t.kind === 'cal') || edits.some(i => i.kind === 'cal')) || (!to.length && !edits.length ? (g ? locked ? '보기 전용이라 여기서 고칠 수 없습니다. 원래 시트나 캘린더에서 고치거나, ‘다른 곳에도 추가’로 옮겨 적어 주세요.' : ch.cat != null || ch.dept != null ? `이 시트에는 ${NAMED[ch.cat != null ? 'cat' : 'dept']} 열이 연결되어 있지 않습니다. 시트에 ‘${NAMED[ch.cat != null ? 'cat' : 'dept']}’ 열을 만들고 설정의 ‘열 연결’에서 골라 주세요.` : Object.keys(ch).length ? '적을 열이 없어 저장하지 않았습니다. 시트에 열을 만들어 설정의 ‘열 연결’에서 고르거나, ‘다른 곳에도 추가’로 캘린더에 함께 적어 주세요.' : '바뀐 내용이 없습니다.' : '저장할 곳을 아직 모릅니다. 설정의 ‘저장할 곳’을 확인해 주세요.') : '');
+    const to = $$('[name=to]:checked', fm).map(x => ts.find(t => t.id === x.value)), edits = g ? g.items.filter(i => i.canEdit && Object.keys(ch).some(k => stores(i, k, ch))) : [];
+    msg.textContent = validate(d, to.some(t => t.kind === 'cal') || edits.some(i => i.kind === 'cal')) || (!to.length && !edits.length ? (g ? locked ? '보기 전용이라 여기서 고칠 수 없습니다. 원래 시트나 캘린더에서 고치거나, ‘다른 곳에도 추가’로 옮겨 적어 주세요.' : ch.cat != null || ch.dept != null ? `이 시트에는 ${NAMED[ch.cat != null ? 'cat' : 'dept']} 열이 연결되어 있지 않습니다. 시트에 ‘${NAMED[ch.cat != null ? 'cat' : 'dept']}’ 열을 만들고 설정의 ‘열 연결’에서 골라 주세요.` : Object.keys(ch).length ? `저장하지 않았습니다. ${lostEdit(g.items.filter(i => i.canEdit), ch, '적을 수 없습니다.')}${g.items.some(i => i.canEdit && i.kind === 'sheet') ? ' 시트에 열을 만들어 설정의 ‘열 연결’에서 고르거나, ‘다른 곳에도 추가’로 캘린더에 함께 적어 주세요.' : ''}` : '바뀐 내용이 없습니다.' : '저장할 곳을 아직 모릅니다. 설정의 ‘저장할 곳’을 확인해 주세요.') : '');
+    if (!msg.textContent && shrinks(edits, ch)) msg.textContent = '여러 날 이어지는 일정은 여기서 시간을 넣거나 뺄 수 없습니다. 하루로 줄어들기 때문입니다. 캘린더에서 고쳐 주세요.';
     if (!msg.textContent && $('#e-url').value.trim() && $('#e-url').value !== had.url && !safeUrl($('#e-url').value)) msg.textContent = '링크는 https:// 로 시작하는 인터넷 주소로 적어 주세요.';
     if (!msg.textContent && !pick && $('#e-file').value.trim() && $('#e-file').value !== had.file && !safeUrl($('#e-file').value)) msg.textContent = '파일 칸에 주소가 없습니다. ‘드라이브 찾기’나 ‘내 기기’로 파일을 붙이거나 칸을 비워 주세요.';
     if (!msg.textContent && $('#e-roll').value !== had.roll && !keepsMemo(to, edits)) msg.textContent = '메모 열이 없는 시트라서 회수표를 저장할 수 없습니다.';
@@ -138,8 +139,8 @@ export function openEditor({ g, draft, picked = [], job = newJob(), onSaved = ()
     delete fm.dataset.dirty; const ok = await runJob(job, { d, ch, edits, to }, status);
     if (job.ok.size && d.dept) parts(d.dept).forEach(addDept);
     if (ok) { const at = [...job.ok].map(id => sourceOf(id).name).join(', '), only = edits.length && !to.length; // 고치기만 했으면 어디로 갔는지 알려 주고 되돌릴 수 있게 한다
-      const lost = lostEdit(edits, Object.keys(ch), '빼고 저장했습니다.'); // 일부만 적었으면 빠진 것을 알린다
-      toast(only && ch.date ? moved(d.title, ch.date) + (lost && `. ${lost}`) : only ? `${brief(d.title)}을(를) 고쳤습니다. ${lost || `저장한 곳: ${at}`}` : !edits.length ? `${d.repeat ? repeatText(d.date, d.repeat) + ' ' : d.date ? day1(d.date) + ' ' : ''}${brief(d.title)}을(를) ${at}에 추가했습니다` : `${at}에 저장했습니다`, !edits.length ? undoAct([job]) : only && !('remind' in ch) ? backAct(undoEdit(edits, ch)) : null); if (fm.isConnected) closeDialog(); onSaved(); } else { showFailure(); if (S.needLogin) changed(); }
+      const lost = g ? lostEdit(g.items.filter(i => i.canEdit), ch, '빼고 저장했습니다.') : ''; // 일부만 적었으면 빠진 것을 알린다
+      toast(only && ch.date ? moved(d.title, ch.date) + (lost && `. ${lost}`) : only ? `${brief(d.title)}을(를) 고쳤습니다. ${lost || `저장한 곳: ${at}`}` : !edits.length ? `${d.repeat ? repeatText(d.date, d.repeat) + ' ' : d.date ? day1(d.date) + ' ' : ''}${brief(d.title)}을(를) ${at}에 추가했습니다` : `${at}에 저장했습니다${lost && `. ${lost}`}`, undoAct([job])); if (fm.isConnected) closeDialog(); onSaved(); } else { showFailure(); if (S.needLogin) changed(); }
     if (job.ok.size) load();
   };
 }

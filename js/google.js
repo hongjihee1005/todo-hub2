@@ -149,8 +149,20 @@ export async function patchEvent(calId, item, ch, defaults = []) {
     const r = item.ev.reminders, rest = r?.useDefault === false ? (r.overrides || []).filter(x => !ours(x, item.time)) : defaults;
     b.reminders = want ? withRemind(time, rest) : r?.useDefault === false && rest.length ? { useDefault: false, overrides: rest } : { useDefault: true, overrides: [] };
   }
-  if (Object.keys(b).length) await call('PATCH', `${CAL}/calendars/${encodeURIComponent(calId)}/events/${encodeURIComponent(item.eventId)}`, b);
+  if (!Object.keys(b).length) return;
+  const url = `${CAL}/calendars/${encodeURIComponent(calId)}/events/${encodeURIComponent(item.eventId)}`, old = 'done' in ch ? null : await call('GET', url).catch(e => { if (e instanceof AuthError) throw e; return null; });
+  const mine = await call('PATCH', url, b); if ('done' in ch) return;
+  // 되돌리기: 내가 바꾼 칸이 아직 내가 쓴 그대로일 때만, 고치기 직전의 원래 값으로 되돌린다
+  return async () => {
+    if (!old || !mine) throw new Error('고치기 전 내용을 알 수 없어 되돌리지 않았습니다. 캘린더에서 직접 확인해 주세요.');
+    const now = await call('GET', url).catch(e => { if (e.status === 404 || e.status === 410) return null; throw e; });
+    if (!now || now.status === 'cancelled' || Object.keys(b).some(k => k !== 'reminders' && eventPart(now, k) !== eventPart(mine, k))) throw new Error('그 사이 일정이 바뀌어 되돌리지 않았습니다. 캘린더에서 직접 확인해 주세요.');
+    const whole = t => t?.dateTime ? { dateTime: t.dateTime, timeZone: t.timeZone || tz(), date: null } : { date: t?.date, dateTime: null, timeZone: null }, was = old.extendedProperties?.private || {};
+    await call('PATCH', url, Object.fromEntries(Object.keys(b).map(k => [k, k === 'start' || k === 'end' ? whole(old[k]) : k === 'reminders' ? old.reminders || { useDefault: true } : k === 'extendedProperties' ? { private: { ...now.extendedProperties?.private, todohubCat: was.todohubCat || '', todohubDept: was.todohubDept || '' } } : old[k] || ''])));
+  };
 }
+// 일정의 한 칸을 견줄 수 있는 글자로 바꾼다
+const eventPart = (e, k) => k === 'start' || k === 'end' ? (e[k]?.dateTime ? String(+new Date(e[k].dateTime)) : e[k]?.date || '') : k === 'extendedProperties' ? JSON.stringify(['todohubCat', 'todohubDept'].map(x => e.extendedProperties?.private?.[x] || '')) : e[k] || '';
 
 // 알림 시험: 5분 뒤 일정을 만들고 3분 전에 울리게 해, 2분쯤 뒤 폰이 울리는지 본다
 export async function testRemind(calId) {
@@ -265,5 +277,20 @@ export async function patchRow(cfg, item, ch) {
   if ('date' in ch && item.dateMerged) throw new Error('날짜 칸이 병합되어 있어 날짜는 시트에서 직접 바꿔야 합니다.');
   const v = { ...ch }; if ('done' in ch) v.status = ch.done;
   const cells = FIELDS.filter(k => k in v && cfg.cols[k] != null).map(k => [k, cellValue(k, v[k], cfg, rows, row)]);
-  if (cells.length) await write(cfg, tab, [[row, cells]]);
+  if (!cells.length) return;
+  if ('done' in ch) { await write(cfg, tab, [[row, cells]]); return; }
+  // 고치기 직전의 칸을 수식과 글자 그대로 기억해 둔다
+  const was = await rawRow(cfg, tab, row).catch(e => { if (e instanceof AuthError) throw e; return null; });
+  await write(cfg, tab, [[row, cells]]);
+  const unsure = async () => { throw new Error('앱이 고친 행을 확실히 알 수 없어 되돌리지 않았습니다. 시트에서 직접 확인해 주세요.'); }; if (!was) return unsure;
+  // 쓰는 사이 동료가 행을 끼워 넣었을 수 있으므로, 손대지 않은 칸이 그대로인지 보고 내 행임을 확인한다
+  let mine; try { const [now] = await readTabs(cfg.ssId, [tab.name]), same = f => String(now[row - 1]?.[cfg.cols[f]] ?? '') === String(rows[row - 1]?.[cfg.cols[f]] ?? ''); if (FIELDS.some(f => cfg.cols[f] != null && !(f in v) && !same(f)) || ('title' in v && String(now[row - 1]?.[cfg.cols.title] ?? '').trim() !== v.title)) return unsure; mine = { row, raw: snapshot(now[row - 1], cfg.cols) }; } catch { return unsure; }
+  return async () => {
+    const f = await fresh(cfg), at = locateRow(f.rows, mine, cfg.cols, cfg.headerRow);
+    if (!at) throw new Error('그 사이 시트 내용이 바뀌어 되돌리지 않았습니다. 시트에서 직접 확인해 주세요.');
+    await write(cfg, f.tab, [[at, cells.map(([k]) => [k, asWas(was[cfg.cols[k]] ?? '')])]]);
+  };
 }
+// 한 행을 수식은 수식대로 읽는다. 글자는 날짜나 숫자로 다시 해석되지 않도록 글자로 고정해 되쓴다
+async function rawRow(cfg, tab, row) { const d = await call('GET', `${SHEETS}/${cfg.ssId}/values:batchGet?${new URLSearchParams({ valueRenderOption: 'FORMULA', dateTimeRenderOption: 'SERIAL_NUMBER', ranges: range(tab.name, `${row}:${row}`) })}`); return d.valueRanges[0].values?.[0] || []; }
+const asWas = v => typeof v === 'string' && v !== '' && v[0] !== '=' ? "'" + v : v;

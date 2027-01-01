@@ -47,6 +47,7 @@ export async function demoTransport(method, url, body) {
       for (let i = list.length; i--;) if (list[i].recurringEventId === e.id) list.splice(i, 1);
       for (const d of repeatDates(d0, { f: /MONTHLY/.test(r) ? 'month' : /INTERVAL=2/.test(r) ? 'week2' : 'week', until: to, day: days && Math.max(...days) })) { const { recurrence, ...x } = structuredClone(e), mv = t => t.date ? { date: addDays(d, t === x.end ? 1 : 0) } : { ...t, dateTime: d + t.dateTime.slice(10) }; list.push({ ...x, id: `${e.id}_${d}`, recurringEventId: e.id, start: mv(x.start), end: mv(x.end), originalStartTime: mv(x.start) }); } };
     if (m[2] && masters[key]) { const e = masters[key]; if (method === 'GET') return ok(e); if (method === 'PATCH') { Object.assign(e, structuredClone(body)); spread(e); return ok(e); } for (let i = list.length; i--;) if (list[i].recurringEventId === e.id) list.splice(i, 1); return { status: 204, data: null }; }
+    if (method === 'GET' && m[2]) { const e = list?.find(e => e.id === m[2]); return e ? ok(e) : err(404, ''); }
     if (method === 'PATCH' && body.status === 'confirmed' && trash[key]) { list.push(trash[key]); delete trash[key]; return ok({}); }
     if (method === 'GET') { const a = new Date(u.searchParams.get('timeMin')), b = new Date(u.searchParams.get('timeMax')); const t = x => new Date(x.dateTime || x.date + 'T00:00:00'); return ok({ items: list.filter(e => t(e.end) > a && t(e.start) < b) }); }
     if (method === 'POST') { if (list.some(e => e.id === body.id)) return err(409, 'exists'); if (body.recurrence) { const e = masters[m[1] + '/' + body.id] = structuredClone(body); spread(e); } else list.push({ id: crypto.randomUUID(), ...structuredClone(body) }); return ok(body); }
@@ -60,7 +61,7 @@ export async function demoTransport(method, url, body) {
   m = p.match(/\/spreadsheets\/([^/:]+)(.*)$/); const b = books[m[1]]; if (!b) return err(404, '');
   if (u.searchParams.has('includeGridData')) return ok({ sheets: [{ data: u.searchParams.getAll('ranges').map(x => { const n = +x.match(/(\d+):\d+$/)[1]; return { startRow: n - 1, rowData: [{ values: b.rows[n - 1].map(v => ({ userEnteredValue: v })) }] }; }) }] });
   if (method === 'GET' && !m[2]) return ok({ properties: { title: b.title }, sheets: [{ properties: { sheetId: b.gid, title: b.tab, gridProperties: { rowCount: 100 } }, merges: b.merges }] });
-  if (m[2] === '/values:batchGet') return ok({ valueRanges: u.searchParams.getAll('ranges').map(() => ({ values: b.rows })) });
+  if (m[2] === '/values:batchGet') return ok({ valueRanges: u.searchParams.getAll('ranges').map(x => { const n = x.match(/!(\d+):\d+$/)?.[1]; return { values: n ? [b.rows[n - 1] || []] : b.rows }; }) });
   if (m[2] === ':batchUpdate') { for (const r of body.requests) if (r.insertDimension) b.rows.splice(r.insertDimension.range.startIndex, 0, ...Array.from({ length: r.insertDimension.range.endIndex - r.insertDimension.range.startIndex }, () => [])); else if (r.updateCells) b.rows[r.updateCells.start.rowIndex] = r.updateCells.rows[0].values.map(c => c.userEnteredValue); else if (r.deleteDimension) b.rows.splice(r.deleteDimension.range.startIndex, 1); return ok({}); }
   if (m[2] === '/values:batchUpdate') {
     for (const d of body.data) {

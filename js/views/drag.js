@@ -1,5 +1,5 @@
 // 월간과 PC 주간판: 할 일을 끌어 다른 날짜에 놓으면 날짜가 바뀐다. 마우스는 바로, 손가락은 길게 눌러서 끈다(그냥 밀면 화면이 움직인다)
-import { S, others, covers, canMove, moveTo, same } from '../state.js';
+import { S, others, covers, canMove, moveMany } from '../state.js';
 import { addDays, dayDiff } from '../core.js';
 import { $, $$, esc, toast, ask, wide } from '../ui.js';
 import { dateText, moved } from './rows.js';
@@ -46,9 +46,9 @@ function end() {
 async function drop({ g, to }) {
   // 함께 쓰는 시트의 날짜는 묻고 나서 바꾼다
   const shared = others(g.items); if (shared.length && !await ask('원본 날짜도 바꿀까요?', `<p>${esc(shared.map(n => `‘${n}’`).join(', '))} 시트의 ‘${esc(g.title)}’ 날짜가 ${esc(dateText(g.date))}에서 ${esc(dateText(to))}로 바뀝니다. 함께 쓰는 동료에게도 그렇게 보입니다.</p><p class="sub">나만 쓰는 시트라면 설정에서 ‘내 문서’를 켜 두세요. 그러면 묻지 않습니다.</p>`, '옮기기')) return;
-  const old = g.date; toast('날짜를 옮기는 중입니다.');
-  const errs = await moveTo(g, to); if (errs.length) return toast(errs.join(' / '));
-  toast(moved(g.title, to), { label: '되돌리기', run: async () => { const n = same(g), e = n ? await moveTo(n, old) : ['항목을 찾지 못했습니다. 새로고침 후 다시 해 주세요.']; toast(e.length ? e.join(' / ') : '되돌렸습니다.'); } });
+  toast('날짜를 옮기는 중입니다.');
+  const { errs, undo } = await moveMany([[g, to]]); if (errs.length) return toast(errs.join(' / '));
+  toast(moved(g.title, to), undo && { label: '되돌리기', run: async () => { toast('되돌리는 중입니다.'); const bad = await undo(); toast(bad.length ? bad.join(' / ') : '되돌렸습니다.'); } });
 }
 const noClick = () => { const f = e => { e.preventDefault(); e.stopPropagation(); }; addEventListener('click', f, { capture: true, once: true }); setTimeout(() => removeEventListener('click', f, true), 50); };
 

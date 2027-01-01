@@ -205,35 +205,25 @@ const lostLine = (n, all, tail) => { const ks = all.filter(k => k !== 'end'); re
 export const lostNote = (to, ds) => to.filter(t => t.kind === 'sheet').map(t => [t.name, missing(t.cfg, k => ds.some(d => d[k]))]).filter(([, ks]) => ks.length)
   .map(([n, ks]) => `${lostLine(n, ks, '그 내용은 저장되지 않습니다.')}${ks.includes('memo') ? ' 장소, 전화, 링크, 파일 주소는 메모 열에 함께 저장됩니다.' : ''}`).join(' ');
 // 이미 있는 할 일을 고칠 때: 바꾼 칸(keys)을 그 항목에 적을 수 있는지, 적지 못하는 것이 있으면 무엇인지
-export const stores = (i, k) => i.kind === 'cal' || (k !== 'end' && k !== 'remind' && S.sheets.find(s => s.id === i.src)?.cols[k] != null);
-export const lostEdit = (items, keys, tail = '그 내용은 저장되지 않습니다.') => [...new Set(items.filter(i => i.kind === 'sheet').map(i => { const cfg = S.sheets.find(s => s.id === i.src), ks = cfg ? missing(cfg, k => keys.includes(k)) : []; return ks.length ? lostLine(sourceOf(i.src).name, ks, tail) : ''; }).filter(Boolean))].join(' ');
+const timeOf = (i, ch) => 'time' in ch ? ch.time : i.time;
+// 캘린더: 담당은 이 앱이 만든 일정에만 적을 수 있고, 시각이 있는 일정은 끝 시간을 비울 수 없다
+const calLost = (i, ch) => [i.kind === 'cal' && 'owner' in ch && !i.own && 'owner', i.kind === 'cal' && ch.end === '' && !!i.end && !!timeOf(i, ch) && 'end'].filter(Boolean);
+export const stores = (i, k, ch) => i.kind === 'cal' ? !calLost(i, ch).includes(k) : k !== 'end' && k !== 'remind' && S.sheets.find(s => s.id === i.src)?.cols[k] != null;
+export const lostEdit = (items, ch, tail = '그 내용은 저장되지 않습니다.') => [...new Set(items.flatMap(i => {
+  const n = sourceOf(i.src).name; if (i.kind === 'cal') return calLost(i, ch).map(k => k === 'owner' ? `‘${n}’의 이 일정은 다른 곳에서 만든 것이라 담당은 저장되지 않습니다.` : '캘린더 일정은 끝 시간을 비울 수 없어 그대로 둡니다.');
+  const cfg = S.sheets.find(s => s.id === i.src), ks = cfg ? missing(cfg, k => k in ch) : []; return ks.length ? [lostLine(n, ks, tail)] : [];
+}))].join(' ');
+// 여러 날 이어지는 일정은 시간을 넣거나 빼면 하루로 줄어들므로 막는다
+export const shrinks = (items, ch) => items.some(i => i.kind === 'cal' && i.until && (('time' in ch && !i.time !== !ch.time) || !!ch.end));
 // 파일 주소는 메모에 적으므로, 메모를 적을 곳이 하나라도 있어야 올린다
 export const keepsMemo = (to, edits = []) => to.some(t => t.kind === 'cal' || t.cfg.cols.memo != null) || edits.some(i => i.kind === 'cal' || S.sheets.find(s => s.id === i.src)?.cols.memo != null);
 const patchItem = (i, ch) => i.kind === 'cal' ? G.patchEvent(i.src.slice(4), i, ch, S.cals.find(c => 'cal:' + c.id === i.src)?.defaults) : G.patchRow(S.sheets.find(s => s.id === i.src), i, ch);
-// 날짜만 옮기기. 되돌릴 때 같은 항목을 찾도록 저장 위치로 찾는다
-export const same = g => S.groups.find(x => x.items.some(i => g.items.some(j => i.src === j.src && (i.eventId ? i.eventId === j.eventId : i.row === j.row))));
 export const canMove = g => !!g.date && !g.done && g.items.every(i => i.canEdit && !i.dateMerged);
-export async function moveTo(g, date) { const job = newJob(); await runJob(job, { d: {}, ch: { date }, edits: g.items }); await load(); return Object.entries(job.errs).map(([id, m]) => `${sourceOf(id).name}: ${m}`); }
-// 수정한 항목들을 고치기 전 값으로 되돌리는 함수를 만든다. 저장 위치로 다시 찾고, 그사이 같은 값이 된 칸은 건드리지 않는다
-export function undoEdit(edits, ch) {
-  const old = edits.map(i => ({ ...i })), keys = Object.keys(ch);
-  return async () => {
-    await load(); const errs = [];
-    for (const i of old) {
-      const x = S.items.find(j => j.src === i.src && (i.eventId ? i.eventId === j.eventId : i.row === j.row)); if (!x) { errs.push(`‘${i.title}’ 항목을 찾지 못했습니다.`); continue; }
-      const back = Object.fromEntries(keys.filter(k => (i[k] || '') !== (x[k] || '')).map(k => [k, i[k] || ''])); if (!Object.keys(back).length) continue;
-      const job = newJob(); await runJob(job, { d: {}, ch: back, edits: [x] }); errs.push(...Object.entries(job.errs).map(([id, m]) => `${sourceOf(id).name}: ${m}`));
-    }
-    await load(); return errs;
-  };
-}
-// 여러 일의 날짜를 차례로 옮긴다. plan: [[할 일, 새 날짜]]
+// 여러 일의 날짜를 차례로 옮긴다. plan: [[할 일, 새 날짜]]. 되돌리기는 쓴 그대로인 것만 되돌린다
 export async function moveMany(plan, step = () => {}) {
-  const errs = [], done = []; let n = 0;
-  const run = async (g, date) => { const job = newJob(); await runJob(job, { d: {}, ch: { date }, edits: g.items }); if (job.ok.size) done.push([g, g.date]); errs.push(...Object.entries(job.errs).map(([id, m]) => `‘${g.title}’ ${sourceOf(id).name}: ${m}`)); };
-  for (const [g, date] of plan) { step(++n); await run(g, date); }
-  await load(); const back = done.splice(0);
-  return { errs: errs.splice(0), undo: back.length ? async () => { for (const [g, old] of back) for (const i of g.items) { const x = S.items.find(j => j.src === i.src && (i.eventId ? i.eventId === j.eventId : i.row === j.row)); if (!x) errs.push(`‘${g.title}’ 항목을 찾지 못했습니다.`); else if (x.date !== i.date && i.date) await run({ ...g, items: [x] }, i.date); } await load(); return errs; } : null };
+  const errs = [], jobs = []; let n = 0;
+  for (const [g, date] of plan) { step(++n); const job = newJob(); await runJob(job, { d: {}, ch: { date }, edits: g.items }); if (job.undo.length) jobs.push(job); errs.push(...Object.entries(job.errs).map(([id, m]) => `‘${g.title}’ ${sourceOf(id).name}: ${m}`)); }
+  await load(); return { errs, undo: jobs.length ? () => undoJobs(jobs) : null };
 }
 // 내 것이 아닌 시트의 이름들. 원본을 바꾸기 전에 알리는 데 쓴다
 export const others = items => [...new Set(items.filter(i => i.kind === 'sheet' && !S.sheets.find(s => s.id === i.src)?.mine).map(i => sourceOf(i.src).name))];

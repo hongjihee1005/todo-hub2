@@ -744,3 +744,4 @@ html:not(.wide) :is(#day,.mh,.tmh) .chip{color:var(--chalk)}html:not(.wide) :is(
 @media (max-width:380px){.edit .dt input{width:6.3rem}}
 .ef .lost:not(:empty){flex:1 0 100%;order:-2;margin:0;line-height:1.45}.ef:has(.msg:not(:empty)) .lost,.ef.ask .lost,.ef .lost:empty{display:none}
 @media (max-width:380px){:root[data-size=xl] .edit .fr .adds{grid-template-columns:repeat(3,auto);justify-content:start;gap:0 18px}}
+.wide .blk.tint{background:light-dark(color-mix(in srgb,var(--c) 18%,#fff),color-mix(in srgb,var(--c) 32%,#151817))}
