@@ -2,7 +2,7 @@
 import * as C from './core.js';
 import { planLayout, planItems, planTabs } from './plan.js';
 import * as M from './marks.js';
-import { readSite, siteSources, siteItems } from './site.js';
+import { readSite, siteSources, siteItems, slim, joinSites, fresh, packSites, openSites } from './site.js';
 import * as G from './google.js';
 import { store } from './store.js';
 import { repeatError } from './repeat.js';
@@ -12,11 +12,11 @@ export const today = () => C.toISO(new Date());
 // 담당자 색. 흰 글자가 잘 읽히는 색만 쓰고, 빨강은 밀린 일에만 쓰려고 뺐다
 export const PALETTE = ['#1d5fc4', '#0f7a55', '#b85c00', '#7a3fb8', '#c02a78', '#0b7f99', '#6b6b00', '#8a4b32', '#3f7f1f', '#4b46c8', '#96318f', '#4a6076'];
 export const S = {
-  demo: false, demoName: '홍지희', sheets: store.get('sheets', []), cals: [], calPick: store.get('calPick'),
+  demo: false, demoName: '홍지희', sheets: store.get('sheets', []), cals: [], calPick: store.get('calPick'), saveTo: store.get('saveTo'),
   items: [], groups: [], errors: [], loading: false, at: null, needLogin: false,
   from: C.addDays(today(), -31), to: C.addDays(today(), 93),
   view: 'week', by: store.get('by', 'owner'), month: today().slice(0, 7), calDay: today(),
-  q: '', done: false, who: store.get('who', store.get('mineOnly') ? store.get('myName', '') : ''), colors: store.get('colors', {}), far: false, full: false, fold: store.get('fold', true), marks: {}, pend: {}, site: [], siteOff: store.get('siteOff', []), depts: store.get('depts', { add: [], off: [] }), news: store.get('news', []), trash: store.get('trash', []), span: null,
+  q: '', done: false, who: store.get('who', store.get('mineOnly') ? store.get('myName', '') : ''), colors: store.get('colors', {}), far: false, full: false, fold: store.get('fold', true), marks: {}, pend: {}, site: [], siteFar: store.get('siteFar', {}), depts: store.get('depts', { add: [], off: [] }), news: store.get('news', []), trash: store.get('trash', []), span: null,
 };
 const quiet = new Set(); // 방금 이 앱에서 바꾼 곳. 내가 바꾼 것은 ‘바뀐 일’로 알리지 않는다
 S.marks = store.get('marks', {}); S.pend = store.get('pend', {});
@@ -69,7 +69,19 @@ export function setColor(name, c, by) { S.colors = { ...S.colors, [(MARK[by] || 
 export const colorFor = g => { const k = keysOf(g)[0]; return k ? colorOf(k) : '#77776c'; };
 export const writable = c => ['owner', 'writer'].includes(c.accessRole);
 export const viewCals = () => S.cals.filter(c => S.calPick ? S.calPick.view.includes(c.id) : c.selected || c.primary);
-export const calDefault = c => S.calPick ? S.calPick.on.includes(c.id) : c.primary;
+// 새 할 일을 저장할 곳은 하나다. 정한 곳이 없어졌으면 내 캘린더로 돌아간다. 캘린더 목록을 아직 못 읽었으면 다른 곳에 잘못 넣지 않게 비워 둔다
+const places = () => [...S.cals.filter(c => writable(c) && (c.primary || viewCals().includes(c))).map(c => 'cal:' + c.id), ...S.sheets.filter(s => !s.plan).map(s => s.id)];
+function saveId() {
+  const ids = places(), me = S.cals.find(c => c.primary && writable(c)); if (ids.includes(S.saveTo)) return S.saveTo;
+  return me ? 'cal:' + me.id : '';
+}
+export const setSaveTo = id => { S.saveTo = id; persist('saveTo', id); changed(); };
+// 여러 곳을 켜 둘 수 있던 예전 설정을 하나로 옮긴다: 내 캘린더, 다른 캘린더, 시트 차례
+function settleSave() {
+  if (S.demo || S.saveTo || !S.cals.length) return;
+  const on = c => S.calPick ? S.calPick.on?.includes(c.id) : c.primary, ids = places(), cals = S.cals.filter(c => on(c) && ids.includes('cal:' + c.id)).sort((a, b) => !!b.primary - !!a.primary);
+  S.saveTo = cals.length ? 'cal:' + cals[0].id : S.sheets.find(s => s.on && !s.plan)?.id || saveId(); persist('saveTo', S.saveTo);
+}
 // 기본 캘린더는 이름이 메일 주소로 되어 있는 일이 많다. 길고 남에게 보일 수도 있어 ‘내 캘린더’로 적는다
 const named = cs => (cs || []).map(c => c.primary && /@/.test(c.name || '') ? { ...c, name: '내 캘린더' } : c);
 export function sourceOf(id) {
@@ -77,9 +89,18 @@ export function sourceOf(id) {
   const w = S.site.find(x => x.id === id); if (w || id.startsWith('site:')) return { kind: 'sheet', name: w?.name || '사이트 일정' };
   const c = S.cals.findIndex(x => 'cal:' + x.id === id); return { kind: 'cal', name: S.cals[c]?.name || '캘린더' };
 }
-export const targets = () => [
-  ...S.cals.filter(c => writable(c) && (c.primary || viewCals().includes(c))).map(c => ({ id: 'cal:' + c.id, name: c.name, kind: 'cal', cal: c, on: calDefault(c) })),
-  ...S.sheets.filter(s => !s.plan).map(s => ({ id: s.id, name: s.name, kind: 'sheet', cfg: s, on: s.on }))];
+export const targets = () => { const to = saveId(); return [
+  ...S.cals.filter(c => writable(c) && (c.primary || viewCals().includes(c))).map(c => ({ id: 'cal:' + c.id, name: c.name, kind: 'cal', cal: c, on: to === 'cal:' + c.id })),
+  ...S.sheets.filter(s => !s.plan).map(s => ({ id: s.id, name: s.name, kind: 'sheet', cfg: s, on: to === s.id }))]; };
+export const saveTarget = () => targets().find(t => t.on);
+// 예시 틀로 내 드라이브에 시트를 만들고, 연결해서 저장할 곳으로 정한다
+export const TEMPLATE = { title: 'T할일모아 할 일', tab: '할 일', head: ['날짜', '시간', '할 일', '담당', '분류', '부서', '메모', '완료'], sample: d => [d, '15:00', '예시: 학년 협의회 자료 준비', '', '회의', '연구부', '예시 줄입니다. 지워도 됩니다.', ''] };
+export async function makeTemplate() {
+  const serial = iso => Math.round((Date.parse(iso) - Date.UTC(1899, 11, 30)) / 864e5), row = TEMPLATE.sample(C.addDays(today(), 1)); row[0] = serial(row[0]); row[1] = 15 / 24; row[3] = myName();
+  const made = await G.createSheet(TEMPLATE.title, TEMPLATE.tab, [TEMPLATE.head, row], [110, 80, 300, 90, 90, 90, 260, 70], { 0: { type: 'DATE', pattern: 'yyyy-mm-dd' }, 1: { type: 'TIME', pattern: 'hh:mm' } });
+  const cfg = { ...made, id: 's' + crypto.randomUUID().slice(0, 8), name: TEMPLATE.title, headerRow: 1, header: TEMPLATE.head, startYM: C.defaultStartYM(today()), cols: { date: 0, time: 1, title: 2, owner: 3, cat: 4, dept: 5, memo: 6, status: 7 }, doneVal: '완료', openVal: '', on: false, deptSeen: true, mine: true };
+  S.sheets = [...S.sheets, cfg]; persist('sheets', S.sheets); setSaveTo(cfg.id); await load(); return cfg;
+}
 
 /* ---------- 불러오기 ---------- */
 let loadNo = 0;
@@ -87,10 +108,11 @@ export async function load() {
   const no = ++loadNo, errors = [], mute = [...quiet], range = [S.from, S.to]; S.loading = true; changed();
   const fail = (name, e) => { if (e instanceof G.AuthError) S.needLogin = true; else errors.push((name ? name + ': ' : '') + e.message); return []; };
   try {
-    S.cals = named(await G.listCalendars());
+    S.cals = named(await G.listCalendars()); settleSave();
     const me = S.cals.find(c => c.primary); if (me && !S.demo) store.set('email', me.id);
     const jobs = viewCals().map(c => G.listEvents(c.id, S.from, S.to).then(es => es.map(e => C.eventToItem(e, c))).catch(e => fail(c.name, e)));
     jobs.push(syncMarks().then(() => []).catch(e => fail('완료 체크 맞추기', e)));
+    jobs.push(syncSites().then(() => []).catch(e => fail('사이트 일정 맞추기', e)));
     const books = new Map(); for (const s of S.sheets) books.set(s.ssId, [...(books.get(s.ssId) || []), s]);
     for (const [ssId, cfgs] of books) jobs.push(loadBook(ssId, cfgs, fail));
     const items = (await Promise.all(jobs)).flat();
@@ -127,7 +149,7 @@ async function loadBook(ssId, cfgs, fail) {
     return items.concat(rest.flatMap(([c, t, rows]) => G.headerChanged(rows, c) ? fail(c.name, new Error('열 구성이 바뀌었습니다. 연결 화면에서 열을 다시 연결해 주세요.')) : C.rowsToItems(rows, t.merges, c)));
   } catch (e) { return cfgs.flatMap(c => fail(c.name, e)); }
 }
-export function restoreCache() { const c = store.get('cache'); if (c && store.get('email')) { S.items = c.items; S.cals = named(c.cals); S.at = c.at; S.span = c.span || null; S.groups = C.groupItems(S.items, marked); } }
+export function restoreCache() { const c = store.get('cache'); if (c && store.get('email')) { S.items = c.items; S.cals = named(c.cals); settleSave(); S.at = c.at; S.span = c.span || null; S.groups = C.groupItems(S.items, marked); } }
 export function ensureRange(from, to) { if (from >= S.from && to <= S.to) return Promise.resolve(); if (from < S.from) S.from = from; if (to > S.to) S.to = to; return load(); }
 
 /* ---------- 고르기 ---------- */
@@ -224,7 +246,21 @@ export async function setDone(g, done) {
   keepMarks(M.merge(S.marks, ch), { ...S.pend, ...ch }); if (todo.length) await load(); else { regroup(); syncMarks().catch(() => {}); }
   return [];
 }
-function fromSite() { S.site = S.demo ? [] : siteSources(readSite(), S.sheets.map(s => s.ssId)); return siteItems(S.site, S.siteOff); }
+function fromSite() { S.site = S.demo ? [] : joinSites(siteSources(readSite()), S.siteFar, S.sheets.map(s => s.ssId)); return siteItems(S.site); }
+// 이 기기에서 읽은 사이트 일정을 올리고, 다른 기기에서 읽은 것을 받는다
+let turn = Promise.resolve();
+export const syncSites = () => (turn = turn.catch(() => {}).then(async () => {
+  if (S.demo || !('CompressionStream' in window)) return;
+  let me = store.get('dev'); if (!me) store.set('dev', me = crypto.randomUUID().slice(0, 8));
+  const now = Date.now(), data = readSite(), mine = slim(siteSources(data), C.addDays(today(), -60), C.addDays(today(), 370)), sig = JSON.stringify(mine), box = await G.readSites(), devs = box.found ? fresh(await openSites(box.props), now) : {}, was = devs[me];
+  if (mine.length ? !was || JSON.stringify(was.sources) !== sig || now - was.at > 7 * 864e5 : was && data?.work) {
+    if (mine.length) devs[me] = { at: now, sources: mine }; else delete devs[me];
+    let props = await packSites(devs); // 너무 크면 먼 날짜부터 줄인다
+    for (const d of [180, 90, 45]) { if (props) break; devs[me] = { at: now, sources: slim(mine, C.addDays(today(), -14), C.addDays(today(), d)) }; props = await packSites(devs); }
+    if (props) await G.writeSites(props, box.exists);
+  }
+  delete devs[me]; if (JSON.stringify(devs) !== JSON.stringify(S.siteFar)) { S.siteFar = devs; persist('siteFar', devs); refreshSite(); }
+}));
 export function refreshSite() { if (S.demo) return; const next = [...S.items.filter(i => !i.site), ...fromSite()]; if (JSON.stringify(next) !== JSON.stringify(S.items)) { S.items = next; regroup(); } }
 const regroup = () => { S.groups = C.groupItems(S.items, marked); changed(); };
 // 다른 기기에서 한 체크를 받고, 이 기기에서 한 체크를 올린다. 한 번에 하나씩 돌린다

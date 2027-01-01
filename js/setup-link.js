@@ -1,6 +1,6 @@
 // 시트 연결 설정을 링크로 주고받기
 import { FIELDS } from './core.js';
-import { S } from './state.js';
+import { S, setSaveTo, saveTarget } from './state.js';
 import { store } from './store.js';
 const enc = o => btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(o)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const dec = s => JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0))));
@@ -11,7 +11,7 @@ function check(c) { // 링크로 받은 값은 형식을 확인하고 아는 항
     ...(c.plan ? { plan: Array.isArray(c.plan.skip) ? { skip: c.plan.skip.map(String) } : {} } : c.plan === false ? { plan: false } : {}),
     doneVal: String(c.doneVal ?? '완료'), openVal: String(c.openVal ?? ''), cols: Object.fromEntries(FIELDS.filter(f => int(c.cols[f])).map(f => [f, c.cols[f]])) };
 }
-export const makeLink = () => location.origin + location.pathname + '#setup=' + enc(S.sheets);
+export const makeLink = () => location.origin + location.pathname + '#setup=' + enc(S.sheets.map(s => ({ ...s, on: s.id === saveTarget()?.id })));
 export function receiveLink() { // 결과: 오류 문구 또는 ''
   if (!location.hash.startsWith('#setup=')) return '';
   const h = location.hash.slice(7); history.replaceState(null, '', location.pathname);
@@ -21,4 +21,5 @@ export function receiveLink() { // 결과: 오류 문구 또는 ''
 export function acceptIncoming(got, on) {
   const list = got.map(n => { const old = S.sheets.find(s => s.id === n.id || (s.ssId === n.ssId && s.gid === n.gid)); return { ...n, on: n.on && (on || !!old?.on), ...(old?.mine && { mine: true }) }; });
   S.sheets = [...S.sheets.filter(s => !list.some(n => n.id === s.id || (n.ssId === s.ssId && n.gid === s.gid))), ...list]; store.set('sheets', S.sheets); store.del('incoming');
+  const to = on && list.find(s => s.on); if (to) setSaveTo(to.id);
 }

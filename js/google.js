@@ -37,7 +37,7 @@ export function finishLogin() {
   const drive = got.includes(DRIVE_SCOPE); store.set('drive', drive);
   return { ok: true, ask: o.ask, ...(o.ask && !drive && { error: '드라이브 항목에 체크하지 않아 파일 저장을 켜지 않았습니다.' }) };
 }
-export function logout() { ['token', 'email', 'cache', 'marks', 'drive', 'folder', 'news', 'trash', 'shareSrc', 'popSent', 'depts', 'ringTest'].forEach(k => store.del(k)); }
+export function logout() { ['token', 'email', 'cache', 'marks', 'drive', 'folder', 'news', 'trash', 'shareSrc', 'popSent', 'depts', 'ringTest', 'siteFar'].forEach(k => store.del(k)); }
 
 async function call(method, url, body, tried) {
   let status, data;
@@ -177,22 +177,32 @@ export async function cutSeries(calId, item) {
 }
 
 // 완료 체크 기록: 내 캘린더의 2000년 1월 1일 일정 하나에 앱 전용 값으로 둔다. 번호가 정해져 있어 어느 기기에서나 찾는다
-const MARKS = CAL + '/calendars/primary/events', MARK_ID = 'todohubmarks';
-export async function readMarks() {
-  try { const e = await call('GET', `${MARKS}/${MARK_ID}`), props = e.extendedProperties?.private; return { exists: true, found: e.status !== 'cancelled' && !!props?.todohubMarks, props }; }
-  catch (e) { if (e.status === 404 || e.status === 410) return { exists: false, found: false }; throw e; }
-}
-export function writeMarks(props, exists) {
-  const b = { summary: '할일모아 완료 체크 기록 (지우지 마세요)', description: '할일모아 앱이 PC와 폰의 완료 체크를 맞추는 데 씁니다.', start: { date: '2000-01-01' }, end: { date: '2000-01-02' }, status: 'confirmed',
-    transparency: 'transparent', visibility: 'private', reminders: { useDefault: false }, extendedProperties: { private: props } };
-  return exists ? call('PUT', `${MARKS}/${MARK_ID}`, b) : call('POST', MARKS, { id: MARK_ID, ...b });
-}
+const NOTES = CAL + '/calendars/primary/events';
+const noteBox = (id, flag, summary, description) => ({
+  async read() {
+    try { const e = await call('GET', `${NOTES}/${id}`), props = e.extendedProperties?.private; return { exists: true, found: e.status !== 'cancelled' && !!props?.[flag], props }; }
+    catch (e) { if (e.status === 404 || e.status === 410) return { exists: false, found: false }; throw e; }
+  },
+  write(props, exists) {
+    const b = { summary, description, start: { date: '2000-01-01' }, end: { date: '2000-01-02' }, status: 'confirmed', transparency: 'transparent', visibility: 'private', reminders: { useDefault: false }, extendedProperties: { private: props } };
+    return exists ? call('PUT', `${NOTES}/${id}`, b) : call('POST', NOTES, { id, ...b });
+  },
+});
+export const { read: readMarks, write: writeMarks } = noteBox('todohubmarks', 'todohubMarks', '할일모아 완료 체크 기록 (지우지 마세요)', '할일모아 앱이 PC와 폰의 완료 체크를 맞추는 데 씁니다.');
+export const { read: readSites, write: writeSites } = noteBox('todohubsite', 'todohubSite', '할일모아 사이트 일정 기록 (지우지 마세요)', '할일모아 앱이 사이트의 업무 일정을 PC와 폰에서 똑같이 보여 주는 데 씁니다.');
 
 /* ---------- 시트 ---------- */
 export async function sheetInfo(ssId) {
   const d = await call('GET', `${SHEETS}/${ssId}` + qs({ fields: 'properties.title,sheets(properties(sheetId,title,sheetType,gridProperties(rowCount,columnCount)),merges)' }));
   return { title: d.properties.title, tabs: d.sheets.filter(s => (s.properties.sheetType || 'GRID') === 'GRID').map(s => ({ gid: s.properties.sheetId, name: s.properties.title, rowCount: s.properties.gridProperties.rowCount,
     merges: (s.merges || []).map(m => ({ startRowIndex: 0, startColumnIndex: 0, ...m })) })) };
+}
+// 예시 틀로 새 시트를 만든다. rows[0]은 제목 줄, 숫자는 날짜나 시간
+export async function createSheet(title, tab, rows, widths, formats) {
+  const cell = (v, r, c) => ({ userEnteredValue: typeof v === 'number' ? { numberValue: v } : { stringValue: v }, userEnteredFormat: { verticalAlignment: 'MIDDLE', wrapStrategy: 'WRAP', ...(r ? formats[c] && { numberFormat: formats[c] } : { textFormat: { bold: true }, backgroundColor: { red: .93, green: .93, blue: .91 } }) } });
+  const body = rows.map((xs, r) => ({ values: xs.map((v, c) => cell(v, r, c)) })); while (body.length < 200) body.push({ values: rows[0].map((_, c) => formats[c] ? { userEnteredFormat: { numberFormat: formats[c] } } : {}) });
+  const d = await call('POST', SHEETS, { properties: { title, locale: 'ko_KR', timeZone: 'Asia/Seoul' }, sheets: [{ properties: { title: tab, gridProperties: { rowCount: 200, columnCount: rows[0].length, frozenRowCount: 1 } }, data: [{ startRow: 0, startColumn: 0, rowData: body, columnMetadata: widths.map(pixelSize => ({ pixelSize })) }] }] });
+  return { ssId: d.spreadsheetId, gid: d.sheets[0].properties.sheetId };
 }
 export async function readTabs(ssId, names) {
   const q = new URLSearchParams({ valueRenderOption: 'UNFORMATTED_VALUE', dateTimeRenderOption: 'SERIAL_NUMBER' });

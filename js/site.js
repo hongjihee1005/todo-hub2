@@ -22,9 +22,38 @@ export function siteSources(data, books = []) {
   add('my', '사이트에 적은 할 일', 0, W.my, true);
   return out;
 }
-export const siteItems = (sources, off = []) => sources.filter(s => !off.includes(s.id)).flatMap(s => s.items.map((x, n) => {
+export const siteItems = sources => sources.flatMap(s => s.items.map((x, n) => {
   const p = planLine(String(x.t).replace(/\s+/g, ' '), x.d), time = /^\d\d?:\d\d$/.test(x.tm) ? x.tm.padStart(5, '0') : p.time;
   return { src: s.id, kind: 'sheet', site: true, row: n, raw: '', title: p.title || String(x.t), date: x.d, time, end: p.end > time ? p.end : '', until: ISO.test(x.e) && x.e > x.d ? x.e : p.until, memo: [p.memo, x.m].filter(Boolean).join(' / '),
     dateText: '', dateMerged: false, timeText: '', owner: '', cat: '', done: !!x.ok, canDone: s.task, canEdit: false, own: false };
 }));
 export function readSite() { try { return JSON.parse(localStorage.getItem('hj-class-v1') || 'null'); } catch { return null; } }
+
+/* ---------- 다른 기기와 맞추기 ---------- */
+// 기기마다 읽어 둔 업무 일정을 한 묶음씩 둔다: { 기기: { at, sources } }. 사이트를 열지 않은 기기에서도 나오게 한다
+const KEEP_DAYS = 120, PART = 1000, MAX_PARTS = 24; // 일정 하나에 넣을 수 있는 크기(값 1,024자, 모두 32KB) 안에서
+export const slim = (sources, from, to) => sources.map(s => ({ id: s.id, name: s.name, at: s.at, task: s.task, items: s.items.filter(x => (x.e || x.d) >= from && x.d <= to).map(x => ({ d: x.d, t: String(x.t).slice(0, 200), ...(x.tm && { tm: x.tm }), ...(x.e && { e: x.e }), ...(x.m && { m: String(x.m).slice(0, 300) }), ...(x.ok && { ok: 1 }) })) })).filter(s => s.items.length);
+// 이 기기에서 읽은 것이 먼저다. 같은 시트는 더 최근에 읽은 쪽을, 직접 적은 일은 모두 보여 준다. books: 앱에 이미 연결한 시트
+export function joinSites(local, devs = {}, books = []) {
+  const skip = books.map(b => 'site:s:' + b), out = local.filter(s => !skip.includes(s.id)).map(s => ({ ...s }));
+  for (const { sources } of Object.values(devs).sort((a, b) => b.at - a.at)) for (const s of sources) {
+    if (skip.includes(s.id)) continue;
+    const old = out.find(o => o.id === s.id), key = x => x.d + '|' + x.t;
+    if (!old) out.push({ ...s }); else if (s.at || old.at) { if (s.at > old.at) Object.assign(old, s); } else { const has = new Set(old.items.map(key)); old.items = [...old.items, ...s.items.filter(x => !has.has(key(x)))]; }
+  }
+  return out;
+}
+export const fresh = (devs, now) => Object.fromEntries(Object.entries(devs).filter(([, v]) => now - v.at < KEEP_DAYS * 864e5));
+const pipe = async (bytes, S) => new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(S)).arrayBuffer());
+export async function packSites(devs) { // 너무 크면 null
+  const z = await pipe(new TextEncoder().encode(JSON.stringify(devs)), new CompressionStream('deflate-raw')); let b = ''; for (const c of z) b += String.fromCharCode(c);
+  const t = btoa(b), out = { todohubSite: '1' }; if (t.length > PART * MAX_PARTS) return null;
+  for (let n = 0; n * PART < t.length; n++) out['s' + n] = t.slice(n * PART, (n + 1) * PART);
+  return out;
+}
+export async function openSites(p) {
+  let t = ''; for (let n = 0; p?.['s' + n]; n++) t += p['s' + n];
+  try { const got = JSON.parse(new TextDecoder().decode(await pipe(Uint8Array.from(atob(t), c => c.charCodeAt(0)), new DecompressionStream('deflate-raw'))));
+    return Object.fromEntries(Object.entries(got).filter(([, v]) => Number.isFinite(v?.at)).map(([k, v]) => [k, { at: v.at, sources: arr(v.sources).filter(s => /^site:/.test(s.id)).map(s => ({ id: String(s.id), name: String(s.name), at: +s.at || 0, task: !!s.task, items: arr(s.items).filter(x => ISO.test(x.d) && x.t) })) }]));
+  } catch { return {}; }
+}

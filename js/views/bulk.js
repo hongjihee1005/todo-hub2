@@ -10,7 +10,7 @@ export function openBulk({ q = '' } = {}) {
   const el = openDialog(`${dlgHead('여러 일 함께 옮기기')}<form class="bulk" autocomplete="off"><div class="seg" role="group" aria-label="할 일"><button type="button" data-mode="move">날짜 옮기기</button><button type="button" data-mode="copy">새 일로 만들기</button></div>
     <p class="sub" id="b-help"></p><input type="search" id="b-q" placeholder="행사 이름, 담당, 시트 이름으로 찾기" aria-label="찾기" value="${esc(q)}"><div class="line"><button type="button" class="link" id="b-all">보이는 일 모두 고르기</button></div><ul id="b-list"></ul>
     <div id="b-move" class="bset"><label class="line"><input type="number" id="b-n" min="-365" max="365" step="1" value="7" inputmode="numeric"><span>일 뒤로</span><small>당기려면 -7처럼 적습니다</small></label></div>
-    <div id="b-copy" class="bset"><label class="line"><span>가장 이른 일을</span><input type="date" id="b-date" aria-label="가장 이른 일의 새 날짜"><small>나머지는 원래 간격대로 놓습니다</small></label><label class="check"><input type="checkbox" id="b-own"><span>담당도 그대로</span></label><p class="lead">저장할 곳</p>${ts.map(t => `<label class="check"><input type="checkbox" name="to" value="${esc(t.id)}" ${t.on ? 'checked' : ''}>${srcTag(t.id)}</label>`).join('')}</div>
+    <div id="b-copy" class="bset"><label class="line"><span>가장 이른 일을</span><input type="date" id="b-date" aria-label="가장 이른 일의 새 날짜"><small>나머지는 원래 간격대로 놓습니다</small></label><label class="check"><input type="checkbox" id="b-own"><span>담당도 그대로</span></label><div hidden>${ts.map(t => `<label class="check"><input type="checkbox" name="to" value="${esc(t.id)}" ${t.on ? 'checked' : ''}>${srcTag(t.id)}</label>`).join('')}</div></div>
     <div class="ibar"><p class="sub" id="b-note" role="status"></p><p class="msg bad" role="alert"></p><button class="btn main wide"></button></div></form>`, 'wide');
   const fm = $('form', el), btn = $('.main', fm), picked = () => shown.filter(g => on.has(g.id) && ok(g)).sort((a, b) => a.date.localeCompare(b.date)), ok = g => mode === 'copy' ? !!g.date : canMove(g);
   const to = g => { const xs = picked(); if (mode === 'move') { const n = $('#b-n').valueAsNumber; return Number.isInteger(n) && n ? addDays(g.date, n) : ''; } const d = $('#b-date').value; return d && xs.length ? addDays(d, dayDiff(xs[0].date, g.date)) : ''; };
@@ -37,7 +37,7 @@ export function openBulk({ q = '' } = {}) {
   fm.onsubmit = async e => {
     e.preventDefault(); const xs = picked(), msg = $('.msg', fm); msg.textContent = ''; if (busy || !xs.length) return;
     if (!to(xs[0])) return void (msg.textContent = mode === 'copy' ? '새 날짜를 골라 주세요.' : '며칠 옮길지 0이 아닌 숫자로 적어 주세요.');
-    const where = dests(); if (mode === 'copy') { const wrong = !where.length ? '저장할 곳을 하나 이상 골라 주세요.' : xs.map(g => validate(draft(g), where.some(t => t.kind === 'cal'))).find(Boolean); if (wrong) return void (msg.textContent = wrong); }
+    const where = dests(); if (mode === 'copy') { const wrong = !where.length ? '저장할 곳을 아직 모릅니다. 설정의 ‘저장할 곳’을 확인해 주세요.' : xs.map(g => validate(draft(g), where.some(t => t.kind === 'cal'))).find(Boolean); if (wrong) return void (msg.textContent = wrong); }
     busy = true; const plan = xs.map(g => [g, mode === 'copy' ? draft(g) : to(g)]), lock = $$('input,button', fm), was = lock.map(x => x.disabled); lock.forEach(x => { x.disabled = true; }); const step = n => { btn.textContent = `${xs.length}개 중 ${n}개째 저장 중`; };
     const unlock = () => { busy = false; lock.forEach((x, i) => { x.disabled = was[i]; }); };
     if (mode === 'move') {

@@ -56,6 +56,7 @@ export async function demoTransport(method, url, body) {
     return ok(Object.assign(e, structuredClone(body)));
   }
   if (p.includes('/drive/v3/files')) { if (method === 'GET') return ok({ files: demoFiles.filter(f => f.folder) }); const id = 'demo' + (demoFiles.length + 1); demoFiles.push({ id, folder: !(body instanceof Blob), text: body instanceof Blob ? (await body.text()).slice(0, 2000) : body.name }); return ok({ id, webViewLink: `https://drive.google.com/file/d/${id}/view` }); }
+  if (method === 'POST' && p.endsWith('/spreadsheets')) { const id = 'demo-sheet-made-' + String(Object.keys(books).length).padStart(8, '0'), t = body.sheets[0]; books[id] = { title: body.properties.title, tab: t.properties.title, gid: 0, merges: [], rows: t.data[0].rowData.map(r => r.values.map(c => c.userEnteredValue?.numberValue ?? c.userEnteredValue?.stringValue ?? '')).filter(r => r.some(v => v !== '')) }; return ok({ spreadsheetId: id, sheets: [{ properties: { sheetId: 0 } }] }); }
   m = p.match(/\/spreadsheets\/([^/:]+)(.*)$/); const b = books[m[1]]; if (!b) return err(404, '');
   if (u.searchParams.has('includeGridData')) return ok({ sheets: [{ data: u.searchParams.getAll('ranges').map(x => { const n = +x.match(/(\d+):\d+$/)[1]; return { startRow: n - 1, rowData: [{ values: b.rows[n - 1].map(v => ({ userEnteredValue: v })) }] }; }) }] });
   if (method === 'GET' && !m[2]) return ok({ properties: { title: b.title }, sheets: [{ properties: { sheetId: b.gid, title: b.tab, gridProperties: { rowCount: 100 } }, merges: b.merges }] });

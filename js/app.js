@@ -4,7 +4,7 @@ import { watchDrop, openImporter } from './views/importer.js';
 import { store } from './store.js';
 import { drawLogo } from './logo.js';
 import { addDays } from './core.js';
-import { today, syncMarks, refreshSite, S, load, onChange, changed, restoreCache, persist } from './state.js';
+import { today, syncMarks, syncSites, refreshSite, S, load, onChange, changed, restoreCache, persist } from './state.js';
 import { $, $$, esc, toast, openDialog, closeDialog } from './ui.js';
 import { receiveLink, acceptIncoming } from './setup-link.js';
 import { mountQuick, drawQuick, quickToggle } from './views/quick.js';
@@ -51,16 +51,16 @@ function draw() {
 }
 function offerIncoming() {
   const list = store.get('incoming'); if (!list) return;
-  const el = openDialog(`<h2>받은 설정을 추가할까요?</h2><p>스프레드시트 ${list.length}개가 연결됩니다. 아는 사람이 보낸 링크일 때만 추가하세요.</p><ul>${list.map(s => `<li>${esc(s.name)}</li>`).join('')}</ul>${list.some(s => s.on) ? '<label class="check"><input type="checkbox" id="inon"><span>새 할 일을 쓸 때 이 시트에도 저장</span></label><p class="sub">내 PC와 폰에서 똑같이 쓰려면 켜세요. 동료의 시트라면 꺼 두는 편이 안전합니다.</p>' : ''}<button class="btn main" id="yes">추가</button> <button class="btn" id="no">추가 안 함</button>`);
+  const el = openDialog(`<h2>받은 설정을 추가할까요?</h2><p>스프레드시트 ${list.length}개가 연결됩니다. 아는 사람이 보낸 링크일 때만 추가하세요.</p><ul>${list.map(s => `<li>${esc(s.name)}</li>`).join('')}</ul>${list.some(s => s.on) ? '<label class="check"><input type="checkbox" id="inon"><span>새 할 일을 이 시트에 저장</span></label><p class="sub">내 PC와 폰에서 똑같이 쓰려면 켜세요. 동료의 시트라면 꺼 두는 편이 안전합니다.</p>' : ''}<button class="btn main" id="yes">추가</button> <button class="btn" id="no">추가 안 함</button>`);
   $('#yes', el).onclick = () => { acceptIncoming(list, !!$('#inon', el)?.checked); closeDialog(); load(); };
   $('#no', el).onclick = () => { store.del('incoming'); closeDialog(); };
 }
 async function startDemo() {
   const d = await import('./demo.js'); G.useTransport(d.demoTransport);
-  Object.assign(S, { demo: true, sheets: d.demoConfig(), calPick: null, marks: {}, pend: {}, news: [], trash: [], span: null, items: [], groups: [], at: null, needLogin: false, who: '', colors: {} }); shell(); return load();
+  Object.assign(S, { demo: true, sheets: d.demoConfig(), calPick: null, saveTo: null, siteFar: {}, marks: {}, pend: {}, news: [], trash: [], span: null, items: [], groups: [], at: null, needLogin: false, who: '', colors: {} }); shell(); return load();
 }
 function welcome(err) {
-  $('#app').innerHTML = `<div class="welcome"><h1>할 일을 한 번 쓰면 캘린더와 여러 시트에 함께 저장됩니다</h1><p>흩어진 업무를 한 화면에 모아 보고, 완료 표시까지 한 번에 합니다.</p>${err ? `<p class="warn">${esc(err)}</p>` : ''}
+  $('#app').innerHTML = `<div class="welcome"><h1>캘린더와 여러 시트의 할 일을 한 화면에 모아 봅니다</h1><p>새로 쓴 일은 내가 정한 한 곳에 저장하고, 완료 표시까지 한 번에 합니다.</p>${err ? `<p class="warn">${esc(err)}</p>` : ''}
     <button class="btn main" data-act="login">구글로 로그인</button> <button class="btn" data-act="demo">예시로 둘러보기</button></div>`;
 }
 // 켜 둔 채 자정이 지나면 오늘로 넘어간다. 다른 날을 보고 있었으면 그대로 둔다
@@ -74,7 +74,7 @@ document.addEventListener('visibilitychange', () => {
   const next = newDay(); if (next) changed();
   if (S.demo || !S.at || typing()) return;
   if (!G.loggedIn()) { if (!S.needLogin && navigator.onLine && store.get('email')) G.login(true); return; }
-  refreshSite(); if (next || Date.now() - S.at > 3e5) load(); else syncMarks().catch(() => {});
+  refreshSite(); if (next || Date.now() - S.at > 3e5) load(); else { syncMarks().catch(() => {}); syncSites().catch(() => {}); }
 });
 // 이 앱의 팝업: 화면을 보고 있으면 앱 안의 창으로, 다른 창을 보고 있으면 기기 알림으로 띄운다
 let sent = store.get('popSent', []), busy = false;

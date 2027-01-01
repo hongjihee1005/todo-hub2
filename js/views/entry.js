@@ -26,7 +26,7 @@ export function makeEntry({ input, out, day, places, cal, onDraw }) {
 const more = [d.repeat && repeatText(d.date, d.repeat), d.time && span12(d.time, d.end), d.cat, d.dept].filter(Boolean).join(', ');
     $('.rd', out).innerHTML = `<span class="dt">${esc(dateText(d.date))}${more || own ? ', ' : ''}</span>${esc(more)}` + (d.owner ? `<span${own ? '' : ' class="ow"'}>${more ? ', ' : ' '}${esc(d.owner)}</span>` : '');
     $('.rt', out).classList.toggle('bare', !more && !own); $('.rt', out).classList.toggle('need', !pl.length); // 폰에서는 날짜와 저장할 곳을 아래 단추에서만 보여 준다
-    $('.pt', out).textContent = pl.length ? pl[0] + (pl.length > 1 ? ` 외 ${pl.length - 1}곳` : '') : '저장할 곳을 골라 주세요'; $('.pt', out).title = pl.join(', ');
+    $('.pt', out).textContent = pl.length || S.loading ? '' : '설정에서 저장할 곳을 골라 주세요';
     $('.ap', out).innerHTML = d.guess ? `<span class="seg" role="group" aria-label="오전 오후">${[['am', '오전', !pm], ['pm', '오후', pm]].map(([k, n, on]) => `<button type="button" data-half="${k}" aria-pressed="${on}">${n}</button>`).join('')}</span><small>${half ? '' : '맞는지 골라 주세요'}</small>` : '';
     $('.cat', out).classList.toggle('plain', S.by !== 'cat'); $('.dept', out).classList.toggle('plain', S.by !== 'dept');
     const pick = (k, name, all, now) => { $(`[data-k=${k}]`, out).innerHTML = `<small>${name}</small>` + all.slice(0, 12).map(n => `<button type="button" class="who" data-pick="${esc(n)}" style="--c:${colorOf(n, k)}" aria-pressed="${now.includes(n)}">${esc(n)}</button>`).join('') + '<button type="button" class="more" data-more>더 보기</button>' + (k === 'cat' ? '<small class="tip">새 분류는 #이름</small>' : ''); };
