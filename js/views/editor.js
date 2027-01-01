@@ -12,14 +12,14 @@ export function openEditor({ g, draft, picked = [], job = newJob(), onSaved = ()
   const st = id => `<i data-st="${esc(id)}"></i>`;
   // 이름표를 눌러 고르고, 목록에 없는 이름은 '직접 쓰기'로 적는다
   const picks = (k, name, all) => `<div class="fr" role="group" aria-label="${name}"><span class="fl" aria-hidden="true">${name}</span><div class="ws" data-k="${k}">${all.slice(0, 12).map(n => `<button type="button" class="who" data-pick="${esc(n)}" style="--c:${colorOf(n, k)}">${esc(n)}</button>`).join('')}<button type="button" class="own-in" data-own="${k}" aria-label="${name} 직접 쓰기">+ 직접</button><input id="e-${k}" aria-label="${name} 직접 쓰기" placeholder="${k === 'cat' ? '예: 예산, 행사' : '이름'}" value="${esc(v[k] || '')}" hidden></div></div>`;
-  const noCat = g && !g.items.some(holdsCat);
+  const locked = g && !g.items.some(i => i.canEdit), noCat = g && !locked && !g.items.some(holdsCat);
   const root = openDialog(`<form autocomplete="off"><h2 class="vh">${g ? '할 일 수정' : '새 할 일'}</h2>
     <div class="eh"><button type="button" class="x" data-act="close" aria-label="닫기" title="닫기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button><textarea id="e-title" rows="1" maxlength="500" aria-label="할 일" placeholder="할 일">${esc(v.title)}</textarea></div>
     <div class="fr"><label class="fl" for="e-date">날짜</label><div><span class="dt"><input type="date" id="e-date" value="${esc(v.date)}"><b id="e-wd"></b></span><span class="jump" role="group" aria-label="날짜 바로 고르기"><button type="button" data-d="0">오늘</button><button type="button" data-d="1">내일</button><button type="button" data-d="mon">다음 월요일</button></span>${merged ? '<p class="sub">병합된 날짜 칸이 있어, 그 시트의 날짜는 시트에서 직접 바꿔야 합니다.</p>' : ''}</div></div>
     <div class="fr"><label class="fl" for="e-time">시간</label><div><button type="button" id="addtime">시간 넣기</button><span class="tm"><input type="time" id="e-time" aria-label="시작 시간" value="${esc(v.time)}"><span aria-hidden="true">~</span><input type="time" id="e-end" aria-label="끝 시간" value="${esc(v.end)}"><button type="button" id="notime" aria-label="시간 지우기" title="시간 지우기">✕</button></span></div></div>
     ${picks('owner', '담당', people())}${picks('cat', '분류', cats())}${noCat ? '<p class="sub in">이 시트에는 ‘분류’ 열이 연결되어 있지 않아 분류를 저장할 수 없습니다.</p>' : ''}
     <div class="fr"><label class="fl" for="e-memo">메모</label><div><textarea id="e-memo" rows="1" placeholder="덧붙일 내용">${esc(v.memo)}</textarea></div></div>
-    ${g ? `<div class="fr"><span class="fl">위치</span><div class="at">${g.items.map(i => `<span>${srcTag(i.src)}${i.canEdit ? '' : '<small>보기 권한만 있어 수정되지 않습니다</small>'}${st(i.src)}</span>`).join('')}</div></div>` : ''}
+    ${g ? `<div class="fr"><span class="fl">위치</span><div class="at">${g.items.map(i => `<span>${srcTag(i.src)}${i.canEdit ? '' : `<small>${i.plan ? '월별 계획표는 보기 전용입니다' : '보기 권한만 있어 수정되지 않습니다'}</small>`}${st(i.src)}</span>`).join('')}</div></div>` : ''}
     ${ts.length ? `<${g ? 'details' : 'div'} class="to">${g ? '<summary>다른 곳에도 추가</summary>' : '<span class="fl">위치</span>'}<div>${ts.map(t => `<label class="check"><input type="checkbox" name="to" value="${esc(t.id)}" ${picked.includes(t.id) ? 'checked' : ''}>${srcTag(t.id)}${st(t.id)}</label>`).join('')}</div></${g ? 'details' : 'div'}>` : ''}
     <div class="ef"><p class="msg bad" role="alert"></p><button class="btn main">${g ? '수정 저장' : '저장'}</button></div></form>`, 'edit');
   const fm = $('form', root), btn = $('.main', fm), msg = $('.msg', fm), all = $$('input,textarea,button:not(.main,.x)', fm), dirty = () => { fm.dataset.dirty = 1; };
@@ -56,7 +56,7 @@ export function openEditor({ g, draft, picked = [], job = newJob(), onSaved = ()
     const d = Object.fromEntries(KEYS.map(k => [k, (k === 'title' ? $('#e-title').value.replace(/\s*\n\s*/g, ' ') : $('#e-' + k).value).trim()])); d.done = g?.done || false;
     const ch = g ? Object.fromEntries(KEYS.filter(k => d[k] !== (v[k] || '')).map(k => [k, d[k]])) : {};
     const to = $$('[name=to]:checked', fm).map(x => ts.find(t => t.id === x.value)), edits = g && Object.keys(ch).length ? g.items.filter(i => i.canEdit && (Object.keys(ch).some(k => k !== 'cat') || holdsCat(i))) : [];
-    msg.textContent = validate(d, to.some(t => t.kind === 'cal') || edits.some(i => i.kind === 'cal')) || (!to.length && !edits.length ? (g ? ch.cat != null ? '이 시트에는 분류 열이 연결되어 있지 않습니다. 시트에 ‘분류’ 열을 만들고 설정의 ‘열 연결’에서 골라 주세요.' : '바뀐 내용이 없습니다.' : '저장할 곳을 하나 이상 골라 주세요.') : '');
+    msg.textContent = validate(d, to.some(t => t.kind === 'cal') || edits.some(i => i.kind === 'cal')) || (!to.length && !edits.length ? (g ? locked ? '보기 전용이라 여기서 고칠 수 없습니다. 원래 시트나 캘린더에서 고치거나, ‘다른 곳에도 추가’로 옮겨 적어 주세요.' : ch.cat != null ? '이 시트에는 분류 열이 연결되어 있지 않습니다. 시트에 ‘분류’ 열을 만들고 설정의 ‘열 연결’에서 골라 주세요.' : '바뀐 내용이 없습니다.' : '저장할 곳을 하나 이상 골라 주세요.') : '');
     if (msg.textContent) return;
     btn.disabled = true; btn.textContent = '저장 중'; all.forEach(x => x.disabled = true);
     delete fm.dataset.dirty; const ok = await runJob(job, { d, ch, edits, to }, status);

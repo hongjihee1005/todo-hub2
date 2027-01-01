@@ -251,6 +251,7 @@ export function groupItems(items) {
     const pick = f => items.map(i => i[f]).find(Boolean) || '';
     const track = items.filter(i => i.canDone), nDone = track.filter(i => i.done).length;
     return {
+      plan: items.every(i => i.plan),
       id: items.map(i => i.src + '#' + (i.eventId || i.row)).join('+'), items,
       title: items[0].title, date: pick('date'), dateText: pick('dateText'), time: pick('time'), end: pick('end'), timeText: pick('timeText'),
       until: pick('until'), owner: items.find(i => i.kind === 'sheet' && i.owner)?.owner || pick('owner'), memo: pick('memo'), cat: pick('cat'),

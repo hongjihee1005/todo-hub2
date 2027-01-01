@@ -16,7 +16,7 @@ function find(e) {
   return { g, el, from: cell ? cell.dataset.day : covers(g, S.calDay) ? S.calDay : g.date };
 }
 function begin() {
-  if (!canMove(d.g)) { toast('이 일은 끌어서 옮길 수 없습니다. 완료했거나, 보기 권한만 있거나, 시트의 날짜 칸이 병합된 일입니다.'); return end(); }
+  if (!canMove(d.g)) { toast('이 일은 끌어서 옮길 수 없습니다. 완료했거나, 보기 전용이거나, 시트의 날짜 칸이 병합된 일입니다.'); return end(); }
   d.on = true; document.body.classList.add('dragging');
   d.ghost = Object.assign(document.createElement('div'), { className: 'ghost tint' });
   d.ghost.innerHTML = '<b></b><span></span>'; $('b', d.ghost).textContent = d.g.title; d.ghost.style.setProperty('--c', d.el.style.getPropertyValue('--c')); document.body.append(d.ghost);

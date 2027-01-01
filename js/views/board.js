@@ -33,10 +33,10 @@ function drawBoard() {
       if (now && g.date && last < t && !g.done) { if (g.tracked) late.push(g); } // 이미 끝난 일반 일정은 할 일이 아니므로 뺀다
       else if (g.date && g.date <= sat && last >= sun) { const d = g.date < sun ? sun : g.date; days.set(d, [...(days.get(d) || []), g]); }
       else if (!g.date) next.push(g);
-      else if (g.date > sat) { if (S.far || dayDiff(sat, g.date) <= 31) next.push(g); else more++; }
+      else if (g.date > sat) { if (S.far || dayDiff(sat, g.date) <= (g.plan ? 7 : 31)) next.push(g); else more++; }
     }
     const week = [...days].sort(([a], [b]) => a.localeCompare(b)).map(([d, xs]) => `<section class="p-day" data-d="${d}"><h3>${dateText(d)}${d === t ? ' <b>오늘</b>' : d === addDays(t, 1) ? ' 내일' : ''}</h3>${list(xs, true)}</section>`).join('');
     html = part('past', '밀린 일', late) + (week || '<p class="none">이 주에는 남은 할 일이 없습니다.</p>') + (next.length || more ? '<h2 class="up">다가오는 업무</h2>' : '') + (next.length ? `<div class="p-next">${list(next)}</div>` : '');
   }
-  $('#board').innerHTML = html + `<div class="foot">${more ? `<button class="link" id="far">한 달 뒤 업무 ${more}개 더 보기</button>` : ''}<button class="link" id="fdone">${S.done ? '완료한 일 숨기기' : '완료한 일도 보기'}</button></div>`;
+  $('#board').innerHTML = html + `<div class="foot">${more ? `<button class="link" id="far">그 뒤 업무 ${more}개 더 보기</button>` : ''}<button class="link" id="fdone">${S.done ? '완료한 일 숨기기' : '완료한 일도 보기'}</button></div>`;
 }

@@ -189,3 +189,4 @@ dialog.edit{width:min(560px,calc(100vw - 32px));max-width:none;max-height:calc(1
 :is(#picked,#board .p-next) .o:has(+.w:empty){margin-right:-9px}
 #caladd.at{scroll-margin-bottom:14px}#caladd.at::after{content:"";position:absolute;top:100%;left:0;width:1px;height:16px}
 #board .up{margin-top:24px;padding:5px 0;font-size:1rem}
+.psee{list-style:none;padding:0;margin:8px 0 0;font-size:.9375rem;color:var(--sub)}.psee li{padding:3px 0}

@@ -1,5 +1,6 @@
 // 앱 상태, 불러오기, 저장. 화면 코드는 여기 함수를 부르고 onChange로 다시 그린다
 import * as C from './core.js';
+import { planLayout, planItems, planTabs } from './plan.js';
 import * as G from './google.js';
 import { store } from './store.js';
 
@@ -48,7 +49,7 @@ export function sourceOf(id) {
 }
 export const targets = () => [
   ...S.cals.filter(c => writable(c) && (c.primary || viewCals().includes(c))).map(c => ({ id: 'cal:' + c.id, name: c.name, kind: 'cal', cal: c, on: calDefault(c) })),
-  ...S.sheets.map(s => ({ id: s.id, name: s.name, kind: 'sheet', cfg: s, on: s.on }))];
+  ...S.sheets.filter(s => !s.plan).map(s => ({ id: s.id, name: s.name, kind: 'sheet', cfg: s, on: s.on }))];
 
 /* ---------- 불러오기 ---------- */
 let loadNo = 0;
@@ -73,8 +74,14 @@ async function loadBook(ssId, cfgs, fail) {
     const info = await G.sheetInfo(ssId), live = [];
     for (const c of cfgs) { const t = info.tabs.find(t => t.gid === c.gid); if (t) live.push([c, t]); else fail(c.name, new Error('탭이 삭제되었습니다. 연결 화면에서 다시 연결해 주세요.')); }
     if (!live.length) return [];
-    const data = await G.readTabs(ssId, live.map(([, t]) => t.name));
-    return live.flatMap(([c, t], i) => G.headerChanged(data[i], c) ? fail(c.name, new Error('열 구성이 바뀌었습니다. 연결 화면에서 열을 다시 연결해 주세요.')) : C.rowsToItems(data[i], t.merges, c));
+    const data = await G.readTabs(ssId, live.map(([, t]) => t.name)), plans = [];
+    // 일반 표로 연결했어도 월별 계획표 모양이면 그렇게 읽는다
+    const rest = live.map(([c, t], i) => [c, t, data[i]]).filter(([c, t, rows]) => {
+      if (!c.plan && c.plan !== false && planLayout(rows, t.name)) { Object.assign(c, { plan: {}, on: false }); persist('sheets', S.sheets); }
+      if (c.plan) plans.push(c); return !c.plan;
+    });
+    const items = (await Promise.all(plans.map(async c => { const ts = planTabs(info.tabs, c.gid), all = await G.readTabs(ssId, ts.map(t => t.name)); return ts.flatMap((t, i) => planItems(all[i], t.merges, c, t)); }))).flat();
+    return items.concat(rest.flatMap(([c, t, rows]) => G.headerChanged(rows, c) ? fail(c.name, new Error('열 구성이 바뀌었습니다. 연결 화면에서 열을 다시 연결해 주세요.')) : C.rowsToItems(rows, t.merges, c)));
   } catch (e) { return cfgs.flatMap(c => fail(c.name, e)); }
 }
 export function restoreCache() { const c = store.get('cache'); if (c && store.get('email')) { S.items = c.items; S.cals = c.cals; S.at = c.at; S.groups = C.groupItems(S.items); } }
