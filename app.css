@@ -393,3 +393,4 @@ dialog.small{width:min(27rem,calc(100vw - 32px));margin:auto;border-radius:16px}
 .autot{list-style:none;padding:0;margin:8px 0 4px}.autot>li{padding:12px 0;border-top:1px solid var(--line)}.autot .check{align-items:flex-start;margin:0;min-height:0}.autot .check small{display:block;color:var(--sub);font-size:.9375rem}.autot .psee{margin:4px 0 0;padding-left:34px}.autot .psee li{padding:3px 0;border:0;overflow-wrap:anywhere}.autot .psee span{display:inline-block;min-width:4.6rem;margin-right:8px;color:var(--sub)}.autot .psee small{margin-left:8px;color:var(--sub)}
 .maker{display:flex;align-items:center;justify-content:center;gap:14px;margin:36px 0 12px;font-weight:600}.maker img{border-radius:50%}
 .autot .psee li{display:flex}.autot .psee span{flex:none}
+.maker{flex-wrap:wrap;gap:4px 7px;margin:28px 0 8px;font-size:.8125rem;font-weight:400;color:var(--sub)}.maker img{width:28px;height:28px}.maker small{flex:1 1 100%;text-align:center;font-size:inherit}
