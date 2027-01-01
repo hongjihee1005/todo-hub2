@@ -70,6 +70,8 @@ export const colorFor = g => { const k = keysOf(g)[0]; return k ? colorOf(k) : '
 export const writable = c => ['owner', 'writer'].includes(c.accessRole);
 export const viewCals = () => S.cals.filter(c => S.calPick ? S.calPick.view.includes(c.id) : c.selected || c.primary);
 export const calDefault = c => S.calPick ? S.calPick.on.includes(c.id) : c.primary;
+// 기본 캘린더는 이름이 메일 주소로 되어 있는 일이 많다. 길고 남에게 보일 수도 있어 ‘내 캘린더’로 적는다
+const named = cs => (cs || []).map(c => c.primary && /@/.test(c.name || '') ? { ...c, name: '내 캘린더' } : c);
 export function sourceOf(id) {
   const s = S.sheets.findIndex(x => x.id === id); if (s >= 0) return { kind: 'sheet', name: S.sheets[s].name };
   const w = S.site.find(x => x.id === id); if (w || id.startsWith('site:')) return { kind: 'sheet', name: w?.name || '사이트 일정' };
@@ -85,7 +87,7 @@ export async function load() {
   const no = ++loadNo, errors = [], mute = [...quiet], range = [S.from, S.to]; S.loading = true; changed();
   const fail = (name, e) => { if (e instanceof G.AuthError) S.needLogin = true; else errors.push((name ? name + ': ' : '') + e.message); return []; };
   try {
-    S.cals = await G.listCalendars();
+    S.cals = named(await G.listCalendars());
     const me = S.cals.find(c => c.primary); if (me && !S.demo) store.set('email', me.id);
     const jobs = viewCals().map(c => G.listEvents(c.id, S.from, S.to).then(es => es.map(e => C.eventToItem(e, c))).catch(e => fail(c.name, e)));
     jobs.push(syncMarks().then(() => []).catch(e => fail('완료 체크 맞추기', e)));
@@ -125,7 +127,7 @@ async function loadBook(ssId, cfgs, fail) {
     return items.concat(rest.flatMap(([c, t, rows]) => G.headerChanged(rows, c) ? fail(c.name, new Error('열 구성이 바뀌었습니다. 연결 화면에서 열을 다시 연결해 주세요.')) : C.rowsToItems(rows, t.merges, c)));
   } catch (e) { return cfgs.flatMap(c => fail(c.name, e)); }
 }
-export function restoreCache() { const c = store.get('cache'); if (c && store.get('email')) { S.items = c.items; S.cals = c.cals; S.at = c.at; S.span = c.span || null; S.groups = C.groupItems(S.items, marked); } }
+export function restoreCache() { const c = store.get('cache'); if (c && store.get('email')) { S.items = c.items; S.cals = named(c.cals); S.at = c.at; S.span = c.span || null; S.groups = C.groupItems(S.items, marked); } }
 export function ensureRange(from, to) { if (from >= S.from && to <= S.to) return Promise.resolve(); if (from < S.from) S.from = from; if (to > S.to) S.to = to; return load(); }
 
 /* ---------- 고르기 ---------- */

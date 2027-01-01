@@ -383,3 +383,6 @@ dialog.small{width:min(27rem,calc(100vw - 32px));margin:auto;border-radius:16px}
 @media (prefers-reduced-motion:reduce){#qform.open{animation:none!important}}
 /* 자리가 모자라면 앱 이름만 숨는다: 둘째 줄로 내려가 가려진다 */
 @media (max-width:620px){.top{flex-wrap:nowrap}.brand,.top:has(#qform.open) .brand{flex:1 1 2.4rem;min-width:1.8rem;height:2.4rem;flex-wrap:wrap;overflow:hidden;align-content:flex-start;line-height:2.4rem;gap:0 8px;margin-right:0}.brand #logo{margin-block:.3rem}}
+/* 읽은 날짜와 저장할 곳을 한 줄로 */
+.rt>span{display:inline}.rt .ow{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}.rt{position:relative}.pt{white-space:nowrap}.pt::before{content:"·";margin:0 .45em}#qread .ws:empty,#cread .ws:empty,#qform.open #qread .ws:empty{display:none}
+@media (max-width:620px){#qform.open :is(.dt,.rt:not(.need) .pt),#qform.open .rt.bare:not(.need),#qform.open .rt.bare .rd{display:none}#qform.open .rt.need .pt{color:var(--red)}#qform.open .rt.bare .pt::before{content:none}#qplaces span{max-width:5.6rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#qdays button{white-space:nowrap}}

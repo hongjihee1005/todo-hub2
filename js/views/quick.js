@@ -38,9 +38,11 @@ export function mountQuick(root) {
   $('#qform').onsubmit = e => { e.preventDefault(); submitEntry(entry, $('#qform')); };
   drawQuick();
 }
+const shortDay = x => { const d = fromISO(x); return `${d.getMonth() + 1}월 ${d.getDate()}일 (${'일월화수목금토'[d.getDay()]})`; };
 const phone = () => matchMedia('(max-width:620px)').matches;
 const quickDays = () => { const t = today(); return [['오늘', t], ['내일', addDays(t, 1)], ['월요일', addDays(t, (8 - fromISO(t).getDay()) % 7 || 7)]]; };
-function drawDays(d) { const xs = quickDays(), i = xs.findIndex(x => x[1] === d.date); $('#qdays').innerHTML = '<small>날짜</small>' + xs.map(([n], k) => `<button type="button" data-qd="${k}" aria-pressed="${i === k}"${k === 2 ? ' aria-label="다음 월요일"' : ''}>${n}</button>`).join('') + `<button type="button" data-qd="cal" aria-pressed="${i < 0}" aria-expanded="${$('#qform').classList.contains('cal')}" aria-controls="qcal">달력</button>`; }
+function drawDays(d) { const xs = quickDays(), i = xs.findIndex(x => x[1] === d.date); $('#qdays').innerHTML = '<small>날짜</small>' + xs.map(([n], k) => `<button type="button" data-qd="${k}" aria-pressed="${i === k}"${k === 2 ? ' aria-label="다음 월요일"' : ''}>${n}</button>`).join('') + `<button type="button" data-qd="cal" aria-pressed="${i < 0}" aria-expanded="${$('#qform').classList.contains('cal')}" aria-controls="qcal"${i < 0 ? ` aria-label="${shortDay(d.date)}, 달력에서 바꾸기"` : ''}>${i < 0 ? shortDay(d.date) : '달력'}</button>`;
+  const pl = chosen().map(t => t.name), b = $('#qplaces'), name = phone() && pl.length ? (pl.length > 1 ? `저장 ${pl.length}곳` : pl[0]) : '저장할 곳'; $('span', b).textContent = name; b.setAttribute('aria-label', '저장할 곳' + (pl.length ? ': ' + pl.join(', ') : '')); }
 function showCal(on) { const f = $('#qform'); if (f.classList.contains('cal') === on) return; f.classList.toggle('cal', on); if (on) $('#quick').blur(); drawDays(entry.read()); $('#qdays [data-qd=cal]').setAttribute('aria-expanded', on); if (on) $('#qdays [data-qd=cal]').focus({ preventScroll: true }); }
 // 글자판 높이만큼 입력창을 올린다
 const vv = window.visualViewport, lift = () => { const s = document.documentElement.style; s.setProperty('--kb', Math.max(0, Math.round(innerHeight - vv.height - vv.offsetTop)) + 'px'); s.setProperty('--vh', Math.round(vv.height) + 'px'); };
@@ -48,7 +50,7 @@ if (vv) { vv.addEventListener('resize', lift); vv.addEventListener('scroll', lif
 let back = null; // 안드로이드의 뒤로 가기로도 닫는다
 const watchBack = on => { back?.destroy(); back = null; if (on && phone() && window.CloseWatcher) { back = new CloseWatcher(); back.onclose = () => { back = null; $('#quick').blur(); setOpen(false); }; } };
 // 접혀 있을 때는 짧게, 펼치면 쓰는 법을 보여 준다
-const hint = () => { const d = day(), on = $('#qform').classList.contains('open'); $('#quick').placeholder = d !== today() ? (on ? `${dateText(d)}에 추가` : `${+d.slice(5, 7)}/${+d.slice(8)}에 추가`) : on ? '예: 내일 오후 3시 예산 회의' : '할 일 추가'; };
+const hint = () => { const d = day(), on = $('#qform').classList.contains('open'); $('#quick').placeholder = on && phone() ? (d === today() ? '예: 내일 오후 3시 예산 회의' : '예: 오후 3시 예산 회의') : d !== today() ? (on ? `${dateText(d)}에 추가` : `${+d.slice(5, 7)}/${+d.slice(8)}에 추가`) : on ? '예: 내일 오후 3시 예산 회의' : '할 일 추가'; };
 // 자세히 쓰는 창에서 저장했으면 뒤에 펼쳐 둔 입력 칸도 접는다
 const saved = en => () => { en.clear(); document.activeElement?.blur(); setOpen(false); };
 const setOpen = v => { const f = $('#qform'); if (!f || f.classList.contains('open') === v) return; f.classList.toggle('open', v); watchBack(v); if (!v) f.classList.remove('cal'); if (!v && !$('#quick').value) entry.clear(); hint(); };
