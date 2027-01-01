@@ -4,6 +4,7 @@ import { addDays, fromISO, toISO, dayDiff, monthGrid } from '../core.js';
 import { $, $$, esc } from '../ui.js';
 import { list, dayClass, dateText } from './rows.js';
 import { makeEntry } from './entry.js';
+import { drawWall } from './wall.js';
 import { openEditor } from './editor.js';
 import { quickToggle, drawQuick, submitEntry, chosen } from './quick.js';
 
@@ -37,6 +38,7 @@ export function mountCalendar(root) {
   go();
 }
 export function drawCalendar() {
+  drawWall();
   const t = today(), gs = visible().sort(byTime), [y, m] = S.month.split('-').map(Number), room = 3;
   $('#mnow').hidden = S.calDay === t && S.month === t.slice(0, 7);
   $('#mname').innerHTML = `${y}년 ${m}월`;

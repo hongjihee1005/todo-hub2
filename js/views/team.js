@@ -44,7 +44,7 @@ export function drawTeam() {
   if (wide()) {
     $('#tabs').innerHTML = '';
     el.innerHTML = `<div class="tg" style="--n:${cols.length}"><div class="tl0"></div>${cols.map(n => `<h2 style="--c:${color(n)}"><span>${esc(n || NONE[by])}</span><small>${left(n)}개</small>${fresh(n)}</h2>`).join('')}
-      ${ROWS.map(([k, name, sub]) => `<h3 class="t-${k}">${name}${sub ? `<small>${sub}</small>` : ''}</h3>${cols.map(n => { const xs = mine(n, box[k]); return `<div class="t-${k}" role="group" aria-label="${esc(n || NONE[by])}, ${name}">${xs.length ? lines(k, xs) : ''}</div>`; }).join('')}`).join('')}</div>${far}`;
+      ${ROWS.map(([k, name, sub]) => `<h3 class="t-${k}">${name}${sub ? `<small>${sub}</small>` : ''}</h3>${cols.map(n => { const xs = mine(n, box[k]); return `<div class="t-${k}${k === ROWS.at(-1)[0] ? ' end' : ''}" style="--c:${color(n)}" role="group" aria-label="${esc(n || NONE[by])}, ${name}">${xs.length ? lines(k, xs) : ''}</div>`; }).join('')}`).join('')}</div>${far}`;
     el.scrollLeft = x; return;
   }
   if (S.tab == null) S.tab = store.get('tab', cols[0]); const at = cols.includes(S.tab) ? S.tab : cols[0]; S.tab = at;

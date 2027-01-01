@@ -11,6 +11,7 @@ import { mountQuick, drawQuick, quickToggle } from './views/quick.js';
 import { mountFilter, drawFilter, clearWho, settle } from './views/filter.js';
 import { mountWeek, drawWeek } from './views/board.js';
 import { mountCalendar, drawCalendar, addHere } from './views/calendar.js';
+import { mountWall, drawWall } from './views/wall.js';
 import { mountTeam, drawTeam } from './views/team.js';
 import { mountConnect, drawConnect, openGroup } from './views/connect.js';
 import { openEditor } from './views/editor.js';
@@ -27,9 +28,9 @@ const WEEK = icon('<path d="M4 5.500h16M4 12h16M4 18.500h10"/>'), MONTH = icon('
 const link = (k, pic) => `<a href="#${k}" data-nav="${k}" aria-label="${VIEWS[k][0]}" title="${VIEWS[k][0]}">${pic}<em>${VIEWS[k][0]}</em></a>`;
 
 function shell() {
-  $('#app').innerHTML = `<header><div class="in top"><a class="brand" href="#week"><img id="logo" alt="">T할일모아</a><button id="turn" data-act="refresh">${TURN}</button><div id="wday" hidden><p id="wdate"></p><div id="wcal" class="cal" role="group" aria-label="날짜 고르기"></div></div><div id="filter"></div><div class="menu"><nav class="views" aria-label="보기">${link('week', WEEK)}${link('month', MONTH)}${link('team', TEAM)}</nav><span class="tools">${link('connect', GEAR)}</span></div></div></header>
+  $('#app').innerHTML = `<header><div class="in top"><a class="brand" href="#week"><img id="logo" alt="">T할일모아</a><button id="turn" data-act="refresh">${TURN}</button><div id="wday"><p id="wdate"></p><p id="wsum"></p><div id="wcal" class="cal" role="group" aria-label="날짜 고르기"></div></div><div id="filter"></div><div class="menu"><nav class="views" aria-label="보기">${link('week', WEEK)}${link('month', MONTH)}${link('team', TEAM)}</nav><span class="tools">${link('connect', GEAR)}</span></div></div></header>
     <main class="in"><div id="qbox"></div><div id="notes"></div><div id="view"></div></main>`;
-  mountQuick($('#qbox')); mountFilter($('#filter')); onChange(draw); drawLogo(); route();
+  mountWall(); mountQuick($('#qbox')); mountFilter($('#filter')); onChange(draw); drawLogo(); route();
 }
 function route() {
   if (!$('#view')) return;
@@ -38,7 +39,6 @@ function route() {
   if (S.view !== 'week') S.q = '';
   $$('[data-nav]').forEach(a => a.dataset.nav === S.view ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
   $('#qbox').hidden = S.view === 'connect'; $('#filter').hidden = S.view === 'connect'; $('header').className = 'h-' + S.view; $('#view').className = 'v-' + S.view; $('main').className = 'in m-' + S.view;
-  $('#wday').hidden = S.view !== 'week';
   VIEWS[S.view][1]($('#view')); settle(); draw(); scrollTo(0, 0);
 }
 // 창 크기나 글자 크기가 바뀌어 PC 화면과 좁은 화면이 갈리면 다시 그린다. 쓰던 글은 두고 화면만 바꾼다
@@ -52,7 +52,7 @@ function draw() {
     S.news.length && S.view !== 'connect' && `<p class="news"><button class="btn" data-act="news">함께 쓰는 곳에서 바뀐 일 ${S.news.length}건 보기</button></p>`,
   ].filter(Boolean).join('');
   const b = $('[data-act=refresh]'); b.disabled = S.loading; b.title = S.loading ? '불러오는 중' : '새로고침'; b.setAttribute('aria-label', b.title);
-  drawFilter(); drawQuick(); VIEWS[S.view][2]();
+  drawFilter(); drawQuick(); drawWall(); VIEWS[S.view][2]();
 }
 function offerIncoming() {
   const list = store.get('incoming'); if (!list) return;

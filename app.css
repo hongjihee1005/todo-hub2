@@ -571,3 +571,41 @@ html:not(.wide) #team section{margin-top:20px}html:not(.wide) #team h3{margin-bo
 .wide .tmh .chip{color:var(--ink)}
 @media (min-width:621px){html:not(.wide) #team.own1 .item .open{grid-template-columns:minmax(0,1fr) auto}}
 @media (max-width:620px){#turn{order:5}#filter #people:not([hidden]){inset:52px -34px auto auto!important}}
+
+/* ---------- 마감: 옅은 방바닥 위에 흰 판 한 장 ---------- */
+.wide{--room:light-dark(#f1f5f2,#101312);--sheet:light-dark(#fff,#191d1b)}.wide body{background:var(--room)}
+/* 칠판: 메뉴, 날짜, 달력, 고르기, 설정이 어느 화면에서나 같은 자리 */
+.wide .top .views{order:0;margin:16px -10px 0}.wide #wday{order:1;margin-top:20px}.wide .top .views a{height:2.5rem;color:var(--dust)}.wide .top .views [aria-current]{background:var(--chalk);color:#1f5b45!important}.wide .top .views [aria-current] em{font-weight:700}
+#wdate{display:flex;align-items:baseline;gap:10px;white-space:nowrap}#wdate b{display:inline;font-size:2.125rem}#wdate span{font-size:1.0625rem}
+#wsum{display:flex;gap:16px;margin-top:2px;font-size:.9375rem;color:var(--dust)}#wsum b{color:var(--chalk);margin-left:3px}#wsum i,#wsum i b{font-style:normal;color:var(--wood)}
+.wide #filter:not([hidden]){margin-top:16px;padding-top:14px;border-top:1px solid #ffffff26}#wcal{margin-top:10px}
+.wide .top .tools{border-top:1px solid #ffffff26}
+/* 입력 칸 */
+.wide #qform .qline{background:var(--sheet);box-shadow:0 0 0 1px var(--line)}.wide #qform .qline:focus-within{box-shadow:none}.wide #qform{--h:2.9rem}
+/* 주간판 */
+.wide #strip{margin-top:12px}.wide #strip button{padding-bottom:9px}
+.wide .plan{background:var(--sheet);border-radius:0 0 14px 14px;box-shadow:0 1px 2px #1f5b4514,0 10px 28px #1f5b450f}.plan section{padding-bottom:0;min-height:14rem}.plan section:first-child{border-radius:0 0 0 14px}
+.plan .gone{border-top-color:var(--ink)}.plan .now{background:light-dark(#e8f2ec,#1d2a25);border-radius:0;margin:0!important}.plan .now .pad{border-radius:0}
+.wide #strip .now{position:relative}.wide #strip .now::after{content:"오늘";margin-left:auto;align-self:center;order:3;font-size:.875rem;color:var(--dust)}
+#board .plan .now .item+.item{border-top-color:light-dark(#cfe1d7,#30423a)}.wide #board .plan .now .tick input{background:var(--sheet)}
+/* 아래 목록: 제목 줄만 굵게 */
+#board .low h3{border-bottom:2px solid var(--ink);padding-bottom:6px}#board .low .p-past h3{border-color:var(--red)}#board .low .item{border-color:light-dark(#dde5e0,#2c3330)}.wide #board .low .tick input{background:var(--sheet)}
+/* 월간 */
+.wide .month #grid{background:var(--sheet);border-radius:0 0 14px 14px;box-shadow:0 1px 2px #1f5b4514,0 10px 28px #1f5b450f}.wide #grid button+button{border-left:1px solid transparent}.wide #grid button:nth-child(7n+1),.wide #grid button:nth-child(7n){background-color:light-dark(#fafcfb,#161a18)}.wide #grid [aria-pressed=true]{background:light-dark(#e8f2ec,#1d2a25)!important}.wide #grid button{border-radius:0}.wide #picked .tick input{background:var(--sheet)}
+/* 담당별: 사람마다 제 빛깔의 옅은 종이 한 장 */
+.tg{column-gap:10px}.wide #team{padding-bottom:16px}
+.tg h2,.tg h2+h2{margin:0;min-height:3.6rem;padding:0 6px 0 16px;background:light-dark(color-mix(in srgb,var(--c) 15%,#fff),color-mix(in srgb,var(--c) 34%,#151817));color:light-dark(color-mix(in srgb,var(--c) 78%,#000),color-mix(in srgb,var(--c) 30%,#fff));border-top:4px solid light-dark(var(--c),color-mix(in srgb,var(--c) 60%,#fff));border-radius:12px 12px 0 0;font-size:1.25rem}
+.tg h2 small{color:inherit;opacity:.85}.tnew svg{stroke:currentColor}.tnew:hover{background:light-dark(#fff9,#ffffff1c)}.tnew:focus-visible{outline-color:currentColor}
+.tg>div[class^=t-],#team .tg>.t-now{background:light-dark(color-mix(in srgb,var(--c) 3%,#fff),color-mix(in srgb,var(--c) 7%,#191d1b));border-top:1px solid light-dark(color-mix(in srgb,var(--c) 16%,#fff),color-mix(in srgb,var(--c) 26%,#191d1b))}.tg>div[class^=t-]+div[class^=t-]{border-left:0;box-shadow:none}
+#team .tg>div.t-now{background:light-dark(color-mix(in srgb,var(--c) 9%,#fff),color-mix(in srgb,var(--c) 17%,#191d1b))}.tg>div.end{border-radius:0 0 12px 12px;padding-bottom:18px}
+#team .tg>h3{background:var(--room);border-top-color:transparent}.tl0{background:var(--room)}#team .tg>h3.t-now{background:var(--room);box-shadow:none;padding-left:0;color:var(--key)}.wide #team .tick input{background:var(--sheet)}
+.wide .m-connect .grp{border-color:var(--edge)}
+/* 좁은 화면: 날짜를 더 크게, 오늘 묶음은 옅은 초록 */
+html:not(.wide) #day h1{font-size:1.5rem}html:not(.wide) #board .p-day:has(h3 b){background:light-dark(#eef5f1,#1b2622);margin-inline:-12px;padding:12px 12px 4px;border-radius:12px}html:not(.wide) #board .p-day:has(h3 b) .item{border-color:light-dark(#d5e4db,#30423a)}
+html:not(.wide) #team section.t-now{background:light-dark(#eef5f1,#1b2622);margin-inline:-12px;padding:12px 12px 4px;border-radius:12px}html:not(.wide) #team section.t-now .item{border-color:light-dark(#d5e4db,#30423a)}
+@media (max-width:620px){html:not(.wide) #day h1{font-size:1.375rem}}
+.wide .top .views a[aria-current]:hover{background:var(--chalk)}.wide .top .dd:hover{background:none}
+.wide #connect :is(.dlist input,#myname,#ssurl,.btn:not(.main):not(.del),.tpl){background:var(--sheet)}.wide #connect .conn .btn{background:none}.wide #connect .dlist input{box-shadow:0 0 0 1px var(--line)}.wide #connect .dlist .btn{background:none}
+.wide #grid button{min-height:max(6.4rem,(100dvh - 17rem)/6)}#wsum b{margin-left:7px}
+/* 월간 제목은 잘리지 않게 두 줄까지 */
+.wide .ev>.tint{white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-height:1.35}.wide .ev{gap:5px}
