@@ -2,6 +2,7 @@
 import { S, today, targets, newJob, runJob, validate, load } from '../state.js';
 import { $, $$, esc, toast } from '../ui.js';
 import { dateText } from './rows.js';
+import { repeatText } from '../repeat.js';
 import { makeEntry } from './entry.js';
 import { openEditor } from './editor.js';
 import { openImporter } from './importer.js';
@@ -51,7 +52,7 @@ export async function submitEntry(en, form) {
   const btn = $('[id=qsave],[id=csave]', form), all = $$('input,button', form), job = newJob(); all.forEach(x => x.disabled = true); btn.textContent = '저장 중';
   const ok = await runJob(job, { d, to });
   all.forEach(x => x.disabled = false); btn.textContent = '추가';
-  if (ok) { en.clear(); toast(`${dateText(d.date)} ‘${d.title}’을(를) ${job.ok.size}곳에 저장했습니다.${S.demo ? ' 예시라서 실제 시트와 캘린더에는 들어가지 않습니다.' : ''}`); if (en.input.isConnected) en.input.focus({ preventScroll: true }); if (form.id === 'qform') setOpen(false); }
+  if (ok) { en.clear(); toast(`${d.repeat ? repeatText(d.date, d.repeat) : dateText(d.date)} ‘${d.title}’을(를) ${job.ok.size}곳에 저장했습니다.${S.demo ? ' 예시라서 실제 시트와 캘린더에는 들어가지 않습니다.' : ''}`); if (en.input.isConnected) en.input.focus({ preventScroll: true }); if (form.id === 'qform') setOpen(false); }
   else openEditor({ draft: d, picked: to.map(t => t.id), job, onSaved: en.clear });
   if (job.ok.size) load();
 }

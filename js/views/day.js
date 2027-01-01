@@ -1,6 +1,6 @@
 // 주간 화면의 윗부분: 한 주 날짜 줄과 고른 날의 시간표. 빈 시간을 누르면 그 시간이 적힌 채로 입력을 시작한다
 import { S, today, visible, covers, byTime, ensureRange, changed, persist } from '../state.js';
-import { addDays, fromISO, weekday, time12 } from '../core.js';
+import { dayDiff, addDays, fromISO, weekday, time12 } from '../core.js';
 import { $, esc } from '../ui.js';
 import { list, block, md, dateText, dayClass } from './rows.js';
 import { quickAt } from './quick.js';
@@ -9,6 +9,8 @@ import { miniCal } from './minical.js';
 // 접어 둔 오늘은 아래 목록(밀린 일, 오늘, 내일)이 바로 이어지므로 위에 따로 쓰지 않는다
 export const dayShown = () => !(S.fold && !S.full && S.calDay === today());
 export const openTimes = () => { S.full = !S.timed; S.fold = false; persist('fold', false); changed(); scrollTo(0, 0); $('#ttbtn button:not([hidden])')?.focus({ preventScroll: true }); };
+// 곧 마감: 사흘 안에 끝낼 일. 시간이 정해진 회의 같은 일정은 뺀다
+export const isSoon = g => { const n = g.date ? dayDiff(today(), g.date) : 0; return n >= 1 && n <= 3 && g.tracked && !g.done && !g.time && !g.until; };
 const H = 3.3; // 한 시간의 높이(rem)
 const min = t => +t.slice(0, 2) * 60 + +t.slice(3);
 function go(d, focus) { S.calDay = d; S.month = d.slice(0, 7); changed(); ensureRange(addDays(d, -7), addDays(d, 8)); if (focus) $(`#strip [data-day="${d}"]`)?.focus(); }
@@ -17,7 +19,7 @@ const showCal = on => { const c = $('#dcal'); if (!c) return; c.hidden = !on; $(
 document.addEventListener('click', e => { if ($('#dcal')?.hidden === false && !e.composedPath().some(x => x.id === 'dcal' || x.id === 'dpick')) showCal(false); });
 
 export function mountDay(root) {
-  root.innerHTML = `<div class="mh"><h1><button id="dpick" aria-expanded="false" aria-controls="dcal"><span id="dname"></span></button></h1><div id="dcal" class="cal" role="group" aria-label="다른 날짜로 가기" hidden></div><button id="late" hidden></button><button class="chip" hidden></button><span class="step"><button class="now" id="dnow" hidden>오늘로</button><button class="arrow" id="dprev" aria-label="이전 주" title="이전 주">‹</button><button class="arrow" id="dnext" aria-label="다음 주" title="다음 주">›</button></span></div>
+  root.innerHTML = `<div class="mh"><h1><button id="dpick" aria-expanded="false" aria-controls="dcal"><span id="dname"></span></button></h1><div id="dcal" class="cal" role="group" aria-label="다른 날짜로 가기" hidden></div><button id="late" hidden></button><button id="soon" hidden></button><button class="chip" hidden></button><span class="step"><button class="now" id="dnow" hidden>오늘로</button><button class="arrow" id="dprev" aria-label="이전 주" title="이전 주">‹</button><button class="arrow" id="dnext" aria-label="다음 주" title="다음 주">›</button></span></div>
     <div id="strip" role="group" aria-label="날짜 고르기"></div><div id="untimed"></div><div id="tt"></div><div id="ttbtn"><button class="link" id="less">시간표 줄이기</button><button class="link" id="full"></button></div>`;
   // 날짜 제목을 누르면 달력이 펼쳐지고, 고른 날로 간다
   const cal = miniCal($('#dcal'), d => { showCal(false); go(d); $('#dpick').focus(); }, d => cal.draw(d));
@@ -31,6 +33,7 @@ export function mountDay(root) {
   const size = (full, fold) => { S.full = full; S.fold = fold; persist('fold', fold); changed(); (document.activeElement?.closest('#ttbtn') && !document.activeElement.hidden) || (S.fold && !S.full ? $('[data-tt]') : $('#ttbtn button:not([hidden])'))?.focus({ preventScroll: true }); };
   $('#full').onclick = () => size(!(S.fold && S.timed), false);
   $('#less').onclick = () => size(false, S.full && S.timed ? S.fold : true);
+  $('#soon').onclick = () => $('.p-soon')?.scrollIntoView({ block: 'start' });
   $('#late').onclick = () => $('.p-past')?.scrollIntoView({ block: 'start' });
 }
 // 겹치는 일은 옆으로 나란히 놓는다
@@ -51,6 +54,7 @@ export function drawDay() {
     return `<button data-day="${x}" class="${dayClass(x)} ${x === t ? 'now' : ''}" aria-pressed="${x === d}" tabindex="${x === d ? 0 : -1}" aria-label="${dateText(x)} 할 일 ${n}개"><span>${weekday(x)}</span><b>${+x.slice(8)}</b><i class="${n ? 'has' : ''}"></i></button>`; }).join('');
   const own = on.filter(g => g.time && g.date === d), folded = S.fold && !S.full, rest = folded ? on : on.filter(g => !own.includes(g)), late = d === t ? all.filter(g => g.tracked && !g.done && g.date && g.date < t && !g.until).length : 0;
   $('#dnow').hidden = d === t; $('#late').hidden = !late; $('#late').textContent = `밀린 일 ${late}`;
+  const soon = d === t ? all.filter(isSoon).length : 0; $('#soon').hidden = !soon; $('#soon').textContent = `곧 마감 ${soon}`;
   const every = own.map(g => { const from = min(g.time), to = g.until ? 1440 : g.end ? min(g.end) : from + 60; return { g, from, to: Math.min(1440, Math.max(to, from + 30)) }; });
   const now = new Date(), nowMin = now.getHours() * 60 + now.getMinutes();
   // 오늘은 지난 시간을 감춘다. 끝내지 않은 일이 있으면 그 시간부터 보인다. 완료 표시를 할 수 없는 일정은 지나면 끝난 것으로 본다. '완료한 일도 보기'를 켜면 모두 보인다

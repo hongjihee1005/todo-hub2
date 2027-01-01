@@ -15,6 +15,7 @@ export const clock = g => g.time ? span12(g.time, g.end) : g.timeText;
 // 언제인지. short: 날짜가 제목에 이미 있어 시간만 적으면 될 때. 늦은 일은 색뿐 아니라 글자로도 적는다
 function when(g, short) {
   const n = g.date ? dayDiff(today(), g.date) : null, c = g.time ? time12(g.time) : g.timeText;
+  if (short === 'soon') return [`D-${n}  ${+g.date.slice(5, 7)}/${+g.date.slice(8)} (${weekday(g.date)})`, 'near'];
   if (short) return [c, ''];
   if (n === null) return [g.dateText || '날짜 미정', ''];
   if (n < 0 && !g.done && !g.until) return [`${-n}일 지남`, 'late'];

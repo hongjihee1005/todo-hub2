@@ -1,6 +1,7 @@
 // 구글 로그인과 캘린더·시트 API 호출. 서버를 거치지 않고 브라우저에서 구글로 바로 보낸다.
 import { CLIENT_ID } from '../config.js';
 import { store } from './store.js';
+import { repeatDates, rrule, cutRule } from './repeat.js';
 import { appendSpot, locateRow, cellValue, colLetter, eventTimes, joinDesc, parseDate, FIELDS, DONE_MARK } from './core.js';
 
 const SCOPES = ['calendar.events', 'calendar.calendarlist.readonly', 'spreadsheets'].map(s => 'https://www.googleapis.com/auth/' + s);
@@ -103,7 +104,7 @@ export async function saveFile(file) {
 export async function listCalendars() {
   const out = []; let pageToken;
   do { const d = await call('GET', CAL + '/users/me/calendarList' + qs({ maxResults: 250, ...(pageToken && { pageToken }) })); out.push(...(d.items || [])); pageToken = d.nextPageToken; } while (pageToken);
-  return out.map(c => ({ id: c.id, name: c.summaryOverride || c.summary, accessRole: c.accessRole, primary: !!c.primary, selected: !!c.selected }));
+  return out.map(c => ({ id: c.id, name: c.summaryOverride || c.summary, accessRole: c.accessRole, primary: !!c.primary, selected: !!c.selected, defaults: c.defaultReminders || [] }));
 }
 export async function listEvents(calId, fromISO, toISO) {
   const out = []; let pageToken;
@@ -116,25 +117,48 @@ export async function listEvents(calId, fromISO, toISO) {
 }
 const tz = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
 const clean = t => Object.fromEntries(Object.entries(t).filter(([, v]) => v !== null));
+// 전날 오후 6시 알림. 구글은 시작 몇 분 전인지로 적는다(종일 일정은 0시가 시작)
+const before = time => 360 + (time ? +time.slice(0, 2) * 60 + +time.slice(3) : 0), ours = (r, time) => r.method === 'popup' && r.minutes === before(time);
+export const hasRemind = i => !i.ev?.reminders?.useDefault && !!i.ev?.reminders?.overrides?.some(r => ours(r, i.time));
+// 회의 30분 전 같은 그 캘린더의 평소 알림은 그대로 두고 더한다
+const withRemind = (time, others) => ({ useDefault: false, overrides: [{ method: 'popup', minutes: before(time) }, ...(time ? others.filter(r => !ours(r, time)) : [])].slice(0, 5) });
 // eventId를 앱이 정하므로 같은 저장을 다시 눌러도 일정이 두 개 생기지 않는다
-export async function createEvent(calId, f, eventId) {
+export async function createEvent(calId, f, eventId, defaults = []) {
   const t = eventTimes(f, tz());
   try {
     await call('POST', `${CAL}/calendars/${encodeURIComponent(calId)}/events`, { id: eventId, summary: (f.done ? DONE_MARK : '') + f.title,
-      description: joinDesc(f.owner, f.memo), start: clean(t.start), end: clean(t.end), extendedProperties: { private: { todohub: '1', ...(f.cat && { todohubCat: f.cat }) } } });
+      description: joinDesc(f.owner, f.memo), start: clean(t.start), end: clean(t.end), ...(f.repeat && { recurrence: [rrule(f.date, f.time, f.repeat)] }), ...(f.remind && { reminders: withRemind(f.time, defaults) }), extendedProperties: { private: { todohub: '1', ...(f.cat && { todohubCat: f.cat }) } } });
   } catch (e) { if (e.status !== 409) throw e; }
 }
-export async function patchEvent(calId, item, ch) {
+export async function patchEvent(calId, item, ch, defaults = []) {
   const b = {};
   if ('title' in ch || 'done' in ch) b.summary = ((ch.done ?? item.done) ? DONE_MARK : '') + (ch.title ?? item.title);
   if ('memo' in ch || ('owner' in ch && item.own)) b.description = item.own ? joinDesc(ch.owner ?? item.owner, ch.memo ?? item.memo) : ch.memo;
   if ('cat' in ch) b.extendedProperties = { private: { ...item.ev.extendedProperties?.private, todohubCat: ch.cat } };
   if ('date' in ch || 'time' in ch || 'end' in ch) Object.assign(b, eventTimes({ date: ch.date ?? item.date, time: ch.time ?? item.time, end: 'end' in ch ? ch.end : 'time' in ch ? item.end : '' }, tz(), item.ev));
+  const time = ch.time ?? item.time, had = hasRemind(item), want = ch.remind ?? had;
+  if (want !== had || (had && time !== item.time)) {
+    const r = item.ev.reminders, rest = r?.useDefault === false ? (r.overrides || []).filter(x => !ours(x, item.time)) : defaults;
+    b.reminders = want ? withRemind(time, rest) : r?.useDefault === false && rest.length ? { useDefault: false, overrides: rest } : { useDefault: true, overrides: [] };
+  }
   if (Object.keys(b).length) await call('PATCH', `${CAL}/calendars/${encodeURIComponent(calId)}/events/${encodeURIComponent(item.eventId)}`, b);
 }
 
 export async function deleteEvent(calId, item) {
   try { await call('DELETE', `${CAL}/calendars/${encodeURIComponent(calId)}/events/${encodeURIComponent(item.eventId)}`); } catch (e) { if (e.status !== 404 && e.status !== 410) throw e; }
+}
+// 지운 일정 되살리기. 지운 일정은 한동안 ‘취소’ 상태로 남아 있어 상태만 되돌린다. 안 되면 같은 내용으로 새로 만든다
+export async function restoreEvent(calId, item) {
+  const url = `${CAL}/calendars/${encodeURIComponent(calId)}/events`;
+  try { await call('PATCH', `${url}/${encodeURIComponent(item.eventId)}`, { status: 'confirmed' }); }
+  catch (e) { if (e instanceof AuthError || item.ev.recurringEventId || !e.status) throw e; const { summary, description, location, start, end, reminders, extendedProperties, colorId } = item.ev; await call('POST', url, { summary, description, location, start, end, reminders, extendedProperties, colorId }); }
+}
+// 반복 일정에서 이날부터 뒤를 모두 지운다. 되살리는 함수를 돌려준다
+export async function cutSeries(calId, item) {
+  const url = `${CAL}/calendars/${encodeURIComponent(calId)}/events/${encodeURIComponent(item.ev.recurringEventId)}`, m = await call('GET', url), at = item.ev.originalStartTime || item.ev.start;
+  const first = m.start.dateTime ? +new Date(m.start.dateTime) >= +new Date(at.dateTime) : m.start.date >= at.date;
+  if (first) { await call('DELETE', url); return () => call('PATCH', url, { status: 'confirmed' }); }
+  await call('PATCH', url, { recurrence: cutRule(m.recurrence, item.ev) }); return () => call('PATCH', url, { recurrence: m.recurrence });
 }
 
 // 완료 체크 기록: 내 캘린더의 2000년 1월 1일 일정 하나에 앱 전용 값으로 둔다. 번호가 정해져 있어 어느 기기에서나 찾는다
@@ -171,24 +195,34 @@ async function fresh(cfg) {
   return { tab, rows };
 }
 export const headerChanged = (rows, cfg) => !!cfg.header && FIELDS.some(f => cfg.cols[f] != null && String(rows[cfg.headerRow - 1]?.[cfg.cols[f]] ?? '') !== (cfg.header[cfg.cols[f]] ?? ''));
-const write = (cfg, tab, row, cells) => call('POST', `${SHEETS}/${cfg.ssId}/values:batchUpdate`, { valueInputOption: 'USER_ENTERED',
-  data: cells.map(([f, v]) => ({ range: range(tab.name, colLetter(cfg.cols[f]) + row), values: [[v]] })) });
+const write = (cfg, tab, list) => call('POST', `${SHEETS}/${cfg.ssId}/values:batchUpdate`, { valueInputOption: 'USER_ENTERED',
+  data: list.flatMap(([row, cells]) => cells.map(([f, v]) => ({ range: range(tab.name, colLetter(cfg.cols[f]) + row), values: [[v]] }))) });
 
 export async function appendRow(cfg, f, retry) {
   const { tab, rows } = await fresh(cfg);
-  if (retry && rows.slice(cfg.headerRow).some(r => String(r[cfg.cols.title] ?? '').trim() === f.title && (cfg.cols.date == null || parseDate(r[cfg.cols.date], cfg.startYM) === f.date))) return;
-  const { row, insert } = appendSpot(rows, cfg);
-  const dim = insert ? { insertDimension: { range: { sheetId: cfg.gid, dimension: 'ROWS', startIndex: row - 1, endIndex: row }, inheritFromBefore: row - 1 > cfg.headerRow } }
-    : row > tab.rowCount ? { appendDimension: { sheetId: cfg.gid, dimension: 'ROWS', length: 20 } } : null;
+  // 반복 업무는 한 번마다 한 행씩, 한 번에 적는다
+  let dates = f.repeat && cfg.cols.date != null ? repeatDates(f.date, f.repeat) : [f.date];
+  if (retry) dates = dates.filter(d => !rows.slice(cfg.headerRow).some(r => String(r[cfg.cols.title] ?? '').trim() === f.title && (cfg.cols.date == null || parseDate(r[cfg.cols.date], cfg.startYM) === d)));
+  const n = dates.length; if (!n) return;
+  const { row, insert } = appendSpot(rows, cfg, n);
+  const dim = insert ? { insertDimension: { range: { sheetId: cfg.gid, dimension: 'ROWS', startIndex: row - 1, endIndex: row - 1 + n }, inheritFromBefore: row - 1 > cfg.headerRow } }
+    : row + n - 1 > tab.rowCount ? { appendDimension: { sheetId: cfg.gid, dimension: 'ROWS', length: row + n - 1 - tab.rowCount + 20 } } : null;
   if (dim) await call('POST', `${SHEETS}/${cfg.ssId}:batchUpdate`, { requests: [dim] });
-  const cells = FIELDS.filter(k => cfg.cols[k] != null).map(k => [k, cellValue(k, k === 'status' ? f.done : f[k], cfg, rows)]).filter(([, v]) => v !== '');
-  await write(cfg, tab, row, cells);
+  const cells = date => FIELDS.filter(k => cfg.cols[k] != null).map(k => [k, cellValue(k, k === 'status' ? f.done : k === 'date' ? date : f[k], cfg, rows)]).filter(([, v]) => v !== '');
+  await write(cfg, tab, dates.map((d, i) => [row + i, cells(d)]));
 }
-export async function deleteRow(cfg, item) {
-  const { tab, rows } = await fresh(cfg), row = locateRow(rows, item, cfg.cols, cfg.headerRow);
-  if (!row) throw new Error('그 사이 시트 내용이 바뀌어 지우지 않았습니다. 새로고침 후 다시 해 주세요.');
-  if (tab.merges.some(m => m.endRowIndex - m.startRowIndex > 1 && m.startRowIndex < row && row <= m.endRowIndex)) throw new Error('여러 행이 병합된 칸이 있어 시트에서 직접 지워야 합니다.');
-  await call('POST', `${SHEETS}/${cfg.ssId}:batchUpdate`, { requests: [{ deleteDimension: { range: { sheetId: cfg.gid, dimension: 'ROWS', startIndex: row - 1, endIndex: row } } }] });
+// 행을 지우고, 내용과 서식을 그대로 되살리는 함수를 돌려준다
+const KEEP = 'userEnteredValue,userEnteredFormat,note,dataValidation';
+export async function deleteRows(cfg, items) {
+  const { tab, rows } = await fresh(cfg), at = [...new Set(items.map(i => locateRow(rows, i, cfg.cols, cfg.headerRow)))].sort((a, b) => a - b);
+  if (at.includes(0) || at.length !== items.length) throw new Error('그 사이 시트 내용이 바뀌어 지우지 않았습니다. 새로고침 후 다시 해 주세요.');
+  if (tab.merges.some(m => m.endRowIndex - m.startRowIndex > 1 && at.some(row => m.startRowIndex < row && row <= m.endRowIndex))) throw new Error('여러 행이 병합된 칸이 있어 시트에서 직접 지워야 합니다.');
+  const q = new URLSearchParams({ includeGridData: true, fields: `sheets(data(startRow,rowData(values(${KEEP}))))` }); at.forEach(r => q.append('ranges', range(tab.name, `${r}:${r}`)));
+  const data = (await call('GET', `${SHEETS}/${cfg.ssId}?${q}`)).sheets?.[0]?.data || [], kept = at.map(r => data.find(d => (d.startRow || 0) === r - 1)?.rowData?.[0]?.values);
+  if (kept.some(v => !v)) throw new Error('되살릴 내용을 읽지 못해 지우지 않았습니다. 잠시 뒤 다시 해 주세요.');
+  const span = r => ({ sheetId: cfg.gid, dimension: 'ROWS', startIndex: r - 1, endIndex: r }), run = requests => call('POST', `${SHEETS}/${cfg.ssId}:batchUpdate`, { requests });
+  await run([...at].reverse().map(r => ({ deleteDimension: { range: span(r) } })));
+  return () => run(at.flatMap((r, i) => [{ insertDimension: { range: span(r), inheritFromBefore: r - 1 > cfg.headerRow } }, { updateCells: { start: { sheetId: cfg.gid, rowIndex: r - 1, columnIndex: 0 }, rows: [{ values: kept[i] }], fields: KEEP } }]));
 }
 export async function patchRow(cfg, item, ch) {
   const { tab, rows } = await fresh(cfg);
@@ -197,5 +231,5 @@ export async function patchRow(cfg, item, ch) {
   if ('date' in ch && item.dateMerged) throw new Error('날짜 칸이 병합되어 있어 날짜는 시트에서 직접 바꿔야 합니다.');
   const v = { ...ch }; if ('done' in ch) v.status = ch.done;
   const cells = FIELDS.filter(k => k in v && cfg.cols[k] != null).map(k => [k, cellValue(k, v[k], cfg, rows, row)]);
-  if (cells.length) await write(cfg, tab, row, cells);
+  if (cells.length) await write(cfg, tab, [[row, cells]]);
 }

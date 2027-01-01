@@ -4,10 +4,10 @@ export const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 
 let timer;
-export function toast(msg, action) { // action: { label, run }
+export function toast(msg, action) { // action: { label, run, ms }
   const t = $('#toast'); t.innerHTML = `<span>${esc(msg)}</span>${action ? `<button>${esc(action.label)}</button>` : ''}`;
   if (action) $('button', t).onclick = () => { t.className = ''; action.run(); };
-  t.className = 'on'; clearTimeout(timer); timer = setTimeout(() => t.className = '', action ? 7000 : 4000);
+  t.className = 'on'; clearTimeout(timer); timer = setTimeout(() => t.className = '', action ? action.ms || 7000 : 4000);
 }
 // kind: 'side'(수정 창) | 'wide'(열 연결)
 export function openDialog(html, kind = 'side') {

@@ -1,6 +1,7 @@
 // 한 줄 입력칸의 공통 동작: 읽은 내용을 보여 주고, 오전/오후와 담당을 눌러 고친다. 위쪽 입력과 달력 칸 입력이 함께 쓴다
 import { S, today, myName, people, cats, colorOf } from '../state.js';
 import { parseQuick, flipHalfDay, dropDate } from '../parse.js';
+import { repeatText, yearEnd } from '../repeat.js';
 import { span12 } from '../core.js';
 import { $, esc } from '../ui.js';
 import { dateText } from './rows.js';
@@ -13,14 +14,15 @@ export function makeEntry({ input, out, day, places, cal }) {
   const read = () => {
     let p = parseQuick(input.value, today());
     if (p.guess && half && (p.time >= '12:00' ? 'pm' : 'am') !== half) p = flipHalfDay(p);
-    return { title: p.title, date: p.date || date || day(), time: p.time, end: p.end, owner: p.owner || (who ?? ((S.by === 'owner' && S.who) || myName())), cat: p.cat || (cat ?? (S.by === 'cat' && cats().includes(S.who) ? S.who : '')), memo: '', done: false, guess: p.guess };
+    const on = p.date || date || day();
+    return { title: p.title, date: on, ...(p.repeat && { repeat: { ...p.repeat, until: yearEnd(on) } }), time: p.time, end: p.end, owner: p.owner || (who ?? ((S.by === 'owner' && S.who) || myName())), cat: p.cat || (cat ?? (S.by === 'cat' && cats().includes(S.who) ? S.who : '')), memo: '', done: false, guess: p.guess };
   };
   const setDate = d => { date = d; input.value = dropDate(input.value, today()); draw(); };
   // 폰에서는 날짜를 누른 뒤 자판이 다시 올라와 가리지 않게 둔다
   const mini = cal && miniCal(cal, d => { setDate(d); if (matchMedia('(hover:hover)').matches) input.focus({ preventScroll: true }); }, setDate);
   const draw = () => {
     const d = read(), pm = d.time >= '12:00'; mini?.draw(d.date);
-    $('.rd', out).textContent = [dateText(d.date), d.time && span12(d.time, d.end), d.owner, d.cat].filter(Boolean).join(', ') + ` / ${places()}곳에 저장`;
+    $('.rd', out).textContent = [dateText(d.date), d.repeat && repeatText(d.date, d.repeat), d.time && span12(d.time, d.end), d.owner, d.cat].filter(Boolean).join(', ') + ` / ${places()}곳에 저장`;
     $('.ap', out).innerHTML = d.guess ? `<span class="seg" role="group" aria-label="오전 오후">${[['am', '오전', !pm], ['pm', '오후', pm]].map(([k, n, on]) => `<button type="button" data-half="${k}" aria-pressed="${on}">${n}</button>`).join('')}</span><small>${half ? '' : '맞는지 골라 주세요'}</small>` : '';
     $('.cat', out).classList.toggle('plain', S.by !== 'cat');
     const pick = (k, name, all, now) => { $(`[data-k=${k}]`, out).innerHTML = `<small>${name}</small>` + all.slice(0, 12).map(n => `<button type="button" class="who" data-pick="${esc(n)}" style="--c:${colorOf(n, k)}" aria-pressed="${now.includes(n)}">${esc(n)}</button>`).join('') + (k === 'cat' ? '<small>새 분류는 #이름</small>' : ''); };

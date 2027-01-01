@@ -1,4 +1,5 @@
 // 예시 모드: 구글 대신 메모리 안에서 같은 주소·같은 모양으로 응답한다
+import { repeatDates } from './repeat.js';
 import { toISO, addDays, fromISO, weekday } from './core.js';
 const today = toISO(new Date()), D = n => addDays(today, n);
 const md = n => { const [, m, d] = D(n).split('-').map(Number); return `${m}/${d}`; };
@@ -29,6 +30,7 @@ export const demoConfig = () => [
 ].map((c, i) => ({ ...c, header: books[c.ssId].rows[c.headerRow - 1].map(String), startYM: toISO(new Date(fromISO(today).setMonth(fromISO(today).getMonth() - 5, 1))).slice(0, 7), on: i === 0 }));
 export const demoBooks = books, demoEvents = events;
 export const demoFiles = [];
+const masters = {}, trash = {};
 export const demoFail = { next: null }; // 시험용: 이 글자가 주소에 있으면 한 번 실패
 
 const ok = data => ({ status: 200, data: structuredClone(data) }), err = (status, message) => ({ status, data: { error: { message } } });
@@ -39,19 +41,26 @@ export async function demoTransport(method, url, body) {
   let m;
   if (p.endsWith('/calendarList')) return ok({ items: cals });
   if ((m = p.match(/\/calendars\/([^/]+)\/events(?:\/(.+))?$/))) {
-    const list = events[m[1]];
+    const list = events[m[1]], key = m[1] + '/' + m[2];
+    // 반복 일정은 규칙을 읽어 날짜마다 펼쳐 둔다
+    const spread = e => { const r = e.recurrence[0], u = r.match(/UNTIL=(\d{4})(\d\d)(\d\d)/), d0 = e.start.date || e.start.dateTime.slice(0, 10), days = r.match(/BYMONTHDAY=([\d,]+)/)?.[1].split(',').map(Number), to = toISO(new Date(+u[1], u[2] - 1, +u[3]));
+      for (let i = list.length; i--;) if (list[i].recurringEventId === e.id) list.splice(i, 1);
+      for (const d of repeatDates(d0, { f: /MONTHLY/.test(r) ? 'month' : /INTERVAL=2/.test(r) ? 'week2' : 'week', until: to, day: days && Math.max(...days) })) { const { recurrence, ...x } = structuredClone(e), mv = t => t.date ? { date: addDays(d, t === x.end ? 1 : 0) } : { ...t, dateTime: d + t.dateTime.slice(10) }; list.push({ ...x, id: `${e.id}_${d}`, recurringEventId: e.id, start: mv(x.start), end: mv(x.end), originalStartTime: mv(x.start) }); } };
+    if (m[2] && masters[key]) { const e = masters[key]; if (method === 'GET') return ok(e); if (method === 'PATCH') { Object.assign(e, structuredClone(body)); spread(e); return ok(e); } for (let i = list.length; i--;) if (list[i].recurringEventId === e.id) list.splice(i, 1); return { status: 204, data: null }; }
+    if (method === 'PATCH' && body.status === 'confirmed' && trash[key]) { list.push(trash[key]); delete trash[key]; return ok({}); }
     if (method === 'GET') { const a = new Date(u.searchParams.get('timeMin')), b = new Date(u.searchParams.get('timeMax')); const t = x => new Date(x.dateTime || x.date + 'T00:00:00'); return ok({ items: list.filter(e => t(e.end) > a && t(e.start) < b) }); }
-    if (method === 'POST') { if (list.some(e => e.id === body.id)) return err(409, 'exists'); list.push(structuredClone(body)); return ok(body); }
+    if (method === 'POST') { if (list.some(e => e.id === body.id)) return err(409, 'exists'); if (body.recurrence) { const e = masters[m[1] + '/' + body.id] = structuredClone(body); spread(e); } else list.push({ id: crypto.randomUUID(), ...structuredClone(body) }); return ok(body); }
     const e = list.find(e => e.id === m[2]); if (!e) return err(404, '');
-    if (method === 'DELETE') { list.splice(list.indexOf(e), 1); return { status: 204, data: null }; }
+    if (method === 'DELETE') { trash[key] = e; list.splice(list.indexOf(e), 1); return { status: 204, data: null }; }
     for (const k of ['start', 'end']) if (body[k]) body[k] = Object.fromEntries(Object.entries(body[k]).filter(([, v]) => v !== null));
     return ok(Object.assign(e, structuredClone(body)));
   }
   if (p.includes('/drive/v3/files')) { if (method === 'GET') return ok({ files: demoFiles.filter(f => f.folder) }); const id = 'demo' + (demoFiles.length + 1); demoFiles.push({ id, folder: !(body instanceof Blob), text: body instanceof Blob ? (await body.text()).slice(0, 2000) : body.name }); return ok({ id, webViewLink: `https://drive.google.com/file/d/${id}/view` }); }
   m = p.match(/\/spreadsheets\/([^/:]+)(.*)$/); const b = books[m[1]]; if (!b) return err(404, '');
+  if (u.searchParams.has('includeGridData')) return ok({ sheets: [{ data: u.searchParams.getAll('ranges').map(x => { const n = +x.match(/(\d+):\d+$/)[1]; return { startRow: n - 1, rowData: [{ values: b.rows[n - 1].map(v => ({ userEnteredValue: v })) }] }; }) }] });
   if (method === 'GET' && !m[2]) return ok({ properties: { title: b.title }, sheets: [{ properties: { sheetId: b.gid, title: b.tab, gridProperties: { rowCount: 100 } }, merges: b.merges }] });
   if (m[2] === '/values:batchGet') return ok({ valueRanges: u.searchParams.getAll('ranges').map(() => ({ values: b.rows })) });
-  if (m[2] === ':batchUpdate') { for (const r of body.requests) if (r.insertDimension) b.rows.splice(r.insertDimension.range.startIndex, 0, []); else if (r.deleteDimension) b.rows.splice(r.deleteDimension.range.startIndex, 1); return ok({}); }
+  if (m[2] === ':batchUpdate') { for (const r of body.requests) if (r.insertDimension) b.rows.splice(r.insertDimension.range.startIndex, 0, ...Array.from({ length: r.insertDimension.range.endIndex - r.insertDimension.range.startIndex }, () => [])); else if (r.updateCells) b.rows[r.updateCells.start.rowIndex] = r.updateCells.rows[0].values.map(c => c.userEnteredValue); else if (r.deleteDimension) b.rows.splice(r.deleteDimension.range.startIndex, 1); return ok({}); }
   if (m[2] === '/values:batchUpdate') {
     for (const d of body.data) {
       const [, col, row] = d.range.match(/!([A-Z]+)(\d+)$/); const c = [...col].reduce((n, ch) => n * 26 + ch.charCodeAt(0) - 64, 0) - 1;

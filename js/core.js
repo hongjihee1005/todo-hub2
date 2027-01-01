@@ -171,12 +171,12 @@ export function locateRow(rows, item, cols, headerRow) {
 }
 
 // 새 할 일을 적을 행. 아래쪽에 합계 같은 글이 있으면 insert=true
-export function appendSpot(rows, cfg) {
+export function appendSpot(rows, cfg, n = 1) {
   let last = cfg.headerRow;
   for (let i = cfg.headerRow; i < rows.length; i++) if (String(rows[i][cfg.cols.title] ?? '').trim()) last = i + 1;
-  const next = rows[last] || [];
+  const after = rows.slice(last, last + n);
   const mapped = new Set(FIELDS.filter(f => f !== 'status').map(f => cfg.cols[f]).filter(c => c != null));
-  const busy = next.some((v, c) => (typeof v === 'string' && v.trim() !== '') || (mapped.has(c) && v !== '' && typeof v !== 'boolean'));
+  const busy = after.some(next => next.some((v, c) => (typeof v === 'string' && v.trim() !== '') || (mapped.has(c) && v !== '' && typeof v !== 'boolean')));
   return { row: last + 1, insert: busy };
 }
 

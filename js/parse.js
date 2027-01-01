@@ -19,6 +19,14 @@ const DATES = [
   }],
   [`([월화수목금토일])요일`, (m, t) => addDays(t, (WD.indexOf(m[1]) - fromISO(t).getDay() + 7) % 7)],
 ];
+// 반복: "매주 월요일", "격주 금요일", "매달 25일", "매달 말일"
+const REPEAT = new RegExp(`${B}(?:(매주|격주|2주마다)(?:\\s*([월화수목금토](?:요일)?|일요일))?|(매달|매월)(?:\\s*(?:(\\d{1,2})일|(말일|마지막\\s?날)))?)(?:마다|에|까지)?(?=\\s|$)`);
+function readRepeat(m, t) {
+  if (m[1]) return { f: m[1] === '매주' ? 'week' : 'week2', date: m[2] ? addDays(t, (WD.indexOf(m[2][0]) - fromISO(t).getDay() + 7) % 7) : '' };
+  const day = m[5] ? 31 : +m[4] || 0; if (!day) return m[4] ? null : { f: 'month', date: '' }; if (day > 31) return null;
+  const d = fromISO(t), on = n => { const e = new Date(d.getFullYear(), d.getMonth() + n + 1, 0); return toISO(new Date(e.getFullYear(), e.getMonth(), Math.min(day, e.getDate()))); };
+  return { f: 'month', day, date: on(0) >= t ? on(0) : on(1) };
+}
 const AP = '(?:(오전|오후|아침|저녁|밤)\\s*)?', HM = '(\\d{1,2})(?::(\\d{2})|시(?:\\s*(\\d{1,2})분|\\s*(반))?)';
 const TIME = new RegExp(`${B}${AP}${HM}(?:\\s*[~-]\\s*${AP}${HM})?${E}`);
 function clock(ap, h, colon, min, half) {
@@ -34,7 +42,9 @@ export function parseQuick(text, today) {
   const cut = m => { s = s.slice(0, m.index) + ' ' + s.slice(m.index + m[0].length); };
   let m = s.match(/(?<=\s)@([^\s@]+)/); if (m) { out.owner = m[1]; cut(m); }
   m = s.match(/(?<=\s)#([^\s#]*[^\s#\d][^\s#]*)/); if (m) { out.cat = m[1]; cut(m); } // #3 같은 번호는 분류가 아니다
-  for (const [re, f] of DATES) { m = s.match(new RegExp(B + re + E)); const d = m && f(m, today); if (d) { out.date = d; cut(m); break; } }
+  m = s.match(REPEAT); const rep = m && readRepeat(m, today);
+  if (rep) { out.repeat = { f: rep.f, ...(rep.day && { day: rep.day }) }; out.date = rep.date; cut(m); }
+  if (!out.date) for (const [re, f] of DATES) { m = s.match(new RegExp(B + re + E)); const d = m && f(m, today); if (d) { out.date = d; cut(m); break; } }
   m = s.match(TIME);
   if (m) {
     const pad0 = m[2][0] === '0'; // 03:00처럼 0을 붙이면 24시간제로 본다
@@ -48,9 +58,9 @@ export function parseQuick(text, today) {
 }
 // 글에 적힌 날짜만 지운다(달력에서 날짜를 고르면 그쪽을 따르도록)
 export function dropDate(text, today) {
-  const s = ' ' + text + ' ';
+  const s = ' ' + text.replace(/(매달|매월)\s*(\d{1,2}일|말일|마지막\s?날)(?=\s|$)/, '$1') + ' ';
   for (const [re, f] of DATES) { const m = s.match(new RegExp(B + re + E)); if (m && f(m, today)) return (s.slice(0, m.index) + ' ' + s.slice(m.index + m[0].length)).replace(/\s+/g, ' ').trim() + (/\s$/.test(text) ? ' ' : ''); }
-  return text;
+  return s.slice(1, -1);
 }
 // 짐작한 오전/오후를 뒤집는다
 export function flipHalfDay(p) {

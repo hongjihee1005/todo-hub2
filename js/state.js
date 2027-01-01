@@ -5,6 +5,7 @@ import * as M from './marks.js';
 import { readSite, siteSources, siteItems } from './site.js';
 import * as G from './google.js';
 import { store } from './store.js';
+import { repeatError } from './repeat.js';
 
 export const today = () => C.toISO(new Date());
 // 담당자 색. 흰 글자가 잘 읽히는 색만 쓰고, 빨강은 밀린 일에만 쓰려고 뺐다
@@ -106,6 +107,8 @@ export const owners = g => g.owner.split(/\s*[,/·]\s*/).filter(Boolean);
 export const byTime = (a, b) => a.time.localeCompare(b.time) || a.title.localeCompare(b.title);
 
 /* ---------- 저장 ---------- */
+// 새 할 일을 캘린더에 넣을 때 전날 오후 6시 알림을 함께 넣을지
+export const remindOn = () => store.get('remind', true);
 // 저장 작업 하나. 실패하면 같은 job을 다시 돌려 실패한 곳만 저장한다
 export const newJob = () => ({ eventId: crypto.randomUUID().replace(/-/g, ''), ok: new Set(), tries: 0, errs: {} });
 export async function runJob(job, { d, ch = {}, edits = [], to = [] }, onStatus = () => {}) {
@@ -117,7 +120,7 @@ export async function runJob(job, { d, ch = {}, edits = [], to = [] }, onStatus 
   };
   // 같은 파일의 두 탭에 동시에 쓰지 않도록 차례로 저장한다
   for (const i of edits) await run(i.src, () => patchItem(i, ch));
-  for (const t of to) await run(t.id, () => t.kind === 'cal' ? G.createEvent(t.cal.id, d, job.eventId) : G.appendRow(t.cfg, d, job.tries > 0));
+  for (const t of to) await run(t.id, () => t.kind === 'cal' ? G.createEvent(t.cal.id, { ...d, remind: d.remind ?? remindOn() }, job.eventId, t.cal.defaults) : G.appendRow(t.cfg, d, job.tries > 0));
   job.tries++;
   return !Object.keys(job.errs).length;
 }
@@ -125,7 +128,7 @@ export function validate(d, hasCal) {
   if (!d.title) return '할 일을 적어 주세요.';
   if (!d.date && hasCal) return '캘린더에 저장하려면 날짜가 필요합니다.';
   if (d.end && (!d.time || d.end <= d.time)) return '끝 시간은 시작 시간보다 늦어야 합니다.';
-  return '';
+  return d.repeat ? repeatError(d.date, d.repeat) : '';
 }
 // 적었지만 그 시트에 열이 없어 저장되지 않을 내용을 미리 알린다
 const LABEL = { date: '날짜', time: '시간', owner: '담당', cat: '분류', memo: '메모' };
@@ -133,17 +136,28 @@ export const lostNote = (to, ds) => to.filter(t => t.kind === 'sheet').map(t => 
   .map(([n, ks]) => `‘${n}’ 시트에는 ${ks.map(k => LABEL[k]).join(', ')} 열이 없어 그 내용은 저장되지 않습니다.${ks.includes('memo') ? ' 장소, 전화, 링크, 파일 주소는 메모 열에 함께 저장됩니다.' : ''}`).join(' ');
 // 파일 주소는 메모에 적으므로, 메모를 적을 곳이 하나라도 있어야 올린다
 export const keepsMemo = (to, edits = []) => to.some(t => t.kind === 'cal' || t.cfg.cols.memo != null) || edits.some(i => i.kind === 'cal' || S.sheets.find(s => s.id === i.src)?.cols.memo != null);
-const patchItem = (i, ch) => i.kind === 'cal' ? G.patchEvent(i.src.slice(4), i, ch) : G.patchRow(S.sheets.find(s => s.id === i.src), i, ch);
+const patchItem = (i, ch) => i.kind === 'cal' ? G.patchEvent(i.src.slice(4), i, ch, S.cals.find(c => 'cal:' + c.id === i.src)?.defaults) : G.patchRow(S.sheets.find(s => s.id === i.src), i, ch);
 // 날짜만 옮기기. 되돌릴 때 같은 항목을 찾도록 저장 위치로 찾는다
 export const same = g => S.groups.find(x => x.items.some(i => g.items.some(j => i.src === j.src && (i.eventId ? i.eventId === j.eventId : i.row === j.row))));
 export const canMove = g => !!g.date && !g.done && g.items.every(i => i.canEdit && !i.dateMerged);
 export async function moveTo(g, date) { const job = newJob(); await runJob(job, { d: {}, ch: { date }, edits: g.items }); await load(); return Object.entries(job.errs).map(([id, m]) => `${sourceOf(id).name}: ${m}`); }
 // 지우기는 내 것에서만: 내가 주인인 캘린더와 ‘내 문서’로 켠 시트
 export const canDelete = i => i.kind === 'cal' ? i.canEdit && S.cals.find(c => 'cal:' + c.id === i.src)?.accessRole === 'owner' : i.canEdit && !i.plan && !i.site && !!S.sheets.find(s => s.id === i.src)?.mine;
-export async function removeTask(items) {
-  const errs = [];
-  for (const i of items) try { i.kind === 'cal' ? await G.deleteEvent(i.src.slice(4), i) : await G.deleteRow(S.sheets.find(s => s.id === i.src), i); } catch (e) { if (e instanceof G.AuthError) S.needLogin = true; errs.push(`${sourceOf(i.src).name}: ${e.message}`); }
-  await load(); return errs;
+// 이날부터 뒤의 반복: 캘린더는 반복 일정, 시트는 같은 시트에서 제목이 같은 행
+const flat = t => t.replace(/\s+/g, '').toLowerCase();
+export function seriesOf(g) {
+  const mine = g.items.filter(canDelete), cals = mine.filter(i => i.ev?.recurringEventId), rows = mine.filter(i => i.kind === 'sheet' && g.date).flatMap(j => { const xs = S.items.filter(i => i.src === j.src && i.date >= g.date && flat(i.title) === flat(j.title)); return xs.length > 1 ? xs : []; });
+  return cals.length || rows.length ? { cals, rows, rest: mine.filter(i => !cals.includes(i) && !rows.includes(i)) } : null;
+}
+// 지우고 { errs, undo }를 돌려준다. undo를 부르면 지운 것을 되살린다
+export async function removeTask(items, series) {
+  const errs = [], undos = [], run = async (src, f) => { try { const u = await f(); if (u) undos.unshift([src, u]); } catch (e) { if (e instanceof G.AuthError) S.needLogin = true; errs.push(`${sourceOf(src).name}: ${e.message}`); } };
+  const books = new Map(), list = series ? [...series.rest, ...series.rows] : items;
+  for (const i of series?.cals || []) await run(i.src, () => G.cutSeries(i.src.slice(4), i));
+  for (const i of list) if (i.kind === 'cal') await run(i.src, async () => { await G.deleteEvent(i.src.slice(4), i); return () => G.restoreEvent(i.src.slice(4), i); }); else books.set(i.src, [...(books.get(i.src) || []), i]);
+  for (const [src, xs] of books) await run(src, () => G.deleteRows(S.sheets.find(s => s.id === src), xs));
+  await load();
+  return { errs, undo: undos.length ? async () => { const bad = []; for (const [src, u] of undos) try { await u(); } catch (e) { if (e instanceof G.AuthError) S.needLogin = true; bad.push(`${sourceOf(src).name}: ${e.message}`); } await load(); return bad; } : null };
 }
 // ‘내 문서’로 켠 시트의 일인지. 주인은 앱이 알 수 없어 쓰는 사람이 설정에서 켠다
 export const writesDone = i => i.kind === 'sheet' && i.canDone && !!S.sheets.find(s => s.id === i.src)?.mine;
