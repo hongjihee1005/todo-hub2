@@ -22,10 +22,10 @@ export function openShare() {
   const w0 = addDays(S.calDay, -fromISO(S.calDay).getDay()), w1 = addDays(w0, 6), t = today(), now = w0 <= t && t <= w1, sheets = S.sheets.length > 0;
   const srcs = () => [...new Set(S.groups.flatMap(g => g.items.map(i => i.src)))], isOn = s => memory[s] ?? !(sheets && sourceOf(s).kind === 'cal');
   let by = 'owner', span = 'week', drawn = '';
-  const el = openDialog(`${dlgHead('업무 복사')}<form class="share"><div class="line"><select id="s-span" aria-label="기간"><option value="week">${now ? '이번 주' : '고른 주'}</option><option value="both">${now ? '지난주 한 일과 이번 주 할 일' : '앞 주 한 일과 고른 주 할 일'}</option><option value="own">기간 직접 고르기</option></select><select id="s-who" aria-label="담당"><option value="">모든 담당</option>${people().map(n => `<option>${esc(n)}</option>`).join('')}</select></div>
+  const el = openDialog(`${dlgHead('업무 복사')}<form class="share"><div class="line two"><select id="s-span" aria-label="기간"><option value="week">${now ? '이번 주' : '고른 주'}</option><option value="both">${now ? '지난주와 이번 주' : '앞 주와 고른 주'}</option><option value="own">기간 고르기</option></select><select id="s-who" aria-label="담당"><option value="">모든 담당</option>${people().map(n => `<option>${esc(n)}</option>`).join('')}</select></div>
     <p class="line" id="s-dates" hidden><input type="date" id="s-from" aria-label="시작 날짜" value="${t.slice(0, 7)}-01"><span>~</span><input type="date" id="s-to" aria-label="끝 날짜" value="${t}"></p>
     <div class="line"><div class="seg" role="group" aria-label="묶는 기준"><button type="button" data-by="owner">담당자별</button><button type="button" data-by="day">날짜별</button><button type="button" data-by="cat">분류별</button></div><label class="check"><input type="checkbox" id="s-done"><span>완료한 일도</span></label></div>
-    <fieldset><legend class="sub">넣을 곳. 고른 대로 기억합니다${sheets ? '. 개인 일정이 섞이지 않게 캘린더는 처음에 꺼 둡니다' : ''}</legend><div id="s-src"></div></fieldset>
+    <fieldset><legend>넣을 곳</legend><p class="sub">고른 대로 기억합니다.${sheets ? ' 캘린더에는 개인 일정이 있을 수 있으니 확인하고 켜세요.' : ''}</p><div id="s-src"></div></fieldset>
     <textarea id="s-text" rows="12" aria-label="복사할 글. 고쳐 쓸 수 있습니다"></textarea><p class="msg bad" role="alert"></p><button class="btn main wide">복사</button></form>`);
   const fm = $('form', el);
   const draw = () => {

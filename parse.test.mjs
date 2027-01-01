@@ -1,7 +1,7 @@
 import test from 'node:test'; import a from 'node:assert/strict'; import { dropDate, parseQuick, flipHalfDay } from './js/parse.js';
 const T = '2026-12-31'; // 목요일
 const cases = [
-  ['내일 3시 예산 회의 @김하늘', { title: '예산 회의', date: '2027-01-01', time: '15:00', owner: '김하늘' }],
+  ['내일 3시 예산 회의 @홍지희', { title: '예산 회의', date: '2027-01-01', time: '15:00', owner: '홍지희' }],
   ['모레까지 안전 점검표 제출', { title: '안전 점검표 제출', date: '2027-01-02' }],
   ['다음 주 화요일 오전 10시 30분 협의회', { title: '협의회', date: '2027-01-05', time: '10:30' }],
   ['이번주 일요일 정리', { title: '정리', date: '2027-01-03' }],
@@ -26,12 +26,12 @@ test('오전·오후를 안 적으면 짐작이라고 알린다', () => {
   a.equal(flipHalfDay(parseQuick('12시 점심', T)).time, '00:00');
 });
 
-test('#분류', () => { const p = parseQuick('내일 3시 회의 #예산 @김하늘', T); a.deepEqual([p.title, p.cat, p.owner], ['회의', '예산', '김하늘']); a.equal(parseQuick('#3 문서 정리', T).title, '#3 문서 정리'); });
+test('#분류', () => { const p = parseQuick('내일 3시 회의 #예산 @홍지희', T); a.deepEqual([p.title, p.cat, p.owner], ['회의', '예산', '홍지희']); a.equal(parseQuick('#3 문서 정리', T).title, '#3 문서 정리'); });
 
 test('달력에서 날짜를 고르면 글에 적힌 날짜만 지운다', () => {
   const t = '2026-12-31';
   a.equal(dropDate('내일 3시 회의', t), '3시 회의');
-  a.equal(dropDate('회의 1/5까지 @김하늘', t), '회의 @김하늘');
+  a.equal(dropDate('회의 1/5까지 @홍지희', t), '회의 @홍지희');
   a.equal(dropDate('2월 30일 이름', t), '2월 30일 이름');
   a.equal(dropDate('회의 준비 ', t), '회의 준비 ');
 });

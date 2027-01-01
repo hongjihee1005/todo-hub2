@@ -262,3 +262,9 @@ dialog.small{width:min(27rem,calc(100vw - 32px));margin:auto;border-radius:16px}
 @media (max-width:620px){.ef:not(.ask){justify-content:flex-start}}
 .ef:not(.ask){flex-wrap:wrap}.ef .msg:not(:empty){flex:1 0 100%;order:-1}
 .rolls .ln{gap:10px}
+/* 창 안 줄 맞춤 */
+.share .two select{flex:1 1 0;min-width:0}.share legend{font-weight:700;padding:0}.share fieldset{margin-top:14px}.share fieldset .sub{margin:2px 0 4px}
+.bset>.line{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin:0;color:var(--ink)}.bset input[type=number]{width:5.2rem;color:var(--ink)}.bset input[type=date]{display:inline-block;margin:0}.bset small{color:var(--sub);font-size:.9375rem}.bulk .ibar{margin-top:14px}.bulk #b-note:not(:empty){margin:0 0 10px}
+@media (min-width:621px){#b-list .check>span{flex:1;display:flex;justify-content:space-between;gap:20px}}
+@media (max-width:620px){.fr,.to{grid-template-columns:3.75rem minmax(0,1fr)}.edit p.in{margin-left:3.75rem}#b-list{max-height:16.5rem}}
+@media (max-width:620px){.share .line{column-gap:8px}}

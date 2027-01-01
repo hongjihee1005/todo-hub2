@@ -117,7 +117,7 @@ export function openEditor({ g, draft, picked = [], job = newJob(), onSaved = ()
     if (pick) try { btn.textContent = '파일을 드라이브에 저장하는 중'; const link = await saveFile(pick); setPick(null); $('#e-file', fm).value = link; d = { ...read(), ...extra() }; ch = { ...diff(d), ...ring() }; btn.textContent = '저장 중'; }
     catch (x) { if (x instanceof AuthError) { S.needLogin = true; changed(); } msg.textContent = `파일을 드라이브에 저장하지 못했습니다. ${x.message}`; btn.disabled = false; btn.textContent = '다시 저장'; all.forEach(y => y.disabled = false); return; }
     delete fm.dataset.dirty; const ok = await runJob(job, { d, ch, edits, to }, status);
-    if (ok) { toast(`${[...job.ok].map(id => sourceOf(id).name).join(', ')}에 저장했습니다.`, !edits.length && undoAct([job])); onSaved(); if (fm.isConnected) closeDialog(); } else { showFailure(); if (S.needLogin) changed(); }
+    if (ok) { toast(`${[...job.ok].map(id => sourceOf(id).name).join(', ')}에 저장했습니다.`, !edits.length && undoAct([job])); if (fm.isConnected) closeDialog(); onSaved(); } else { showFailure(); if (S.needLogin) changed(); }
     if (job.ok.size) load();
   };
 }

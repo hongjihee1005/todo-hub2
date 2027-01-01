@@ -13,7 +13,7 @@ export const chosen = () => targets().filter(t => picked.has(t.id));
 
 export function mountQuick(root) {
   root.innerHTML = `<form id="qform" autocomplete="off"><div class="qline"><input id="quick" maxlength="500" aria-label="할 일 입력. 날짜, 시간, 담당을 함께 적을 수 있습니다"><button type="button" id="qfile" aria-label="공문·PDF·사진에서 할 일 만들기" title="공문·PDF·사진에서 할 일 만들기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13.5 3H6.5v18h11V7zM13.5 3v4h4M12 17.5V11M9 13.8l3-3 3 3"/></svg></button><button id="qsave">추가</button></div><button type="button" id="qclose" aria-label="입력 닫기" title="닫기">✕</button><div class="qopen"><div id="qcal" class="cal" role="group" aria-label="날짜 고르기"></div>
-    <div class="qside"><div id="qread" class="read"></div><div class="qx"><button type="button" class="link" id="qplaces" aria-expanded="false" aria-controls="qto">저장할 곳 바꾸기</button><button type="button" id="qmore" class="link">자세히 쓰기</button><button type="button" id="qimp" class="link">파일·사진에서 가져오기</button><button type="button" id="qpaste" class="link">글 붙여 넣기</button><button type="button" id="qcam" class="link">사진 찍기</button></div><div id="qto" role="group" aria-label="저장할 곳" hidden></div></div></div></form>`;
+    <div class="qside"><div id="qread" class="read"></div><div class="qx"><button type="button" class="link" id="qplaces" aria-expanded="false" aria-controls="qto">저장할 곳 바꾸기</button><button type="button" id="qmore" class="link">자세히 쓰기</button><button type="button" id="qimp" class="link">파일 가져오기</button><button type="button" id="qpaste" class="link">글 붙여 넣기</button><button type="button" id="qcam" class="link">사진 찍기</button></div><div id="qto" role="group" aria-label="저장할 곳" hidden></div></div></div></form>`;
   entry = makeEntry({ input: $('#quick'), out: $('#qread'), cal: $('#qcal'), day, places: () => chosen().map(t => t.name) }); sig = '';
   // 쓸 때만 펼친다. 쓰던 글이 있으면 접지 않고, 누르던 것이 밀리지 않게 클릭이 끝난 뒤 접는다
   for (const ev of ['focusin', 'input', 'click']) $('#qform').addEventListener(ev, () => setOpen(true));
@@ -25,7 +25,7 @@ export function mountQuick(root) {
   // 메신저에서 복사한 글로 할 일을 만든다. 클립보드를 못 읽으면 붙여 넣을 칸을 연다
   $('#qpaste').onclick = async e => { e.stopPropagation(); let text = ''; try { text = await navigator.clipboard.readText(); } catch { /* 직접 붙여 넣는다 */ } setOpen(false); openImporter({ picked: chosen().map(t => t.id), text, paste: true }); };
   $('#qfile').onmousedown = e => e.preventDefault(); // 누르는 순간 입력창이 펼쳐져 단추가 밀리지 않게
-  $('#qmore').onclick = () => openEditor({ draft: entry.read(), picked: chosen().map(t => t.id), onSaved: entry.clear });
+  $('#qmore').onclick = () => openEditor({ draft: entry.read(), picked: chosen().map(t => t.id), onSaved: saved(entry) });
   $('#qto').onclick = e => { const b = e.target.closest('button'); if (!b) return; const id = b.dataset.to; picked.has(id) ? picked.delete(id) : picked.add(id); drawTargets(); entry.draw(); };
   $('#qplaces').onclick = e => { const b = $('#qto'); b.hidden = !b.hidden; e.target.setAttribute('aria-expanded', !b.hidden); };
   $('#qform').onsubmit = e => { e.preventDefault(); submitEntry(entry, $('#qform')); };
@@ -33,6 +33,8 @@ export function mountQuick(root) {
 }
 // 접혀 있을 때는 짧게, 펼치면 쓰는 법을 보여 준다
 const hint = () => { const d = day(), on = $('#qform').classList.contains('open'); $('#quick').placeholder = d !== today() ? (on ? `${dateText(d)}에 추가` : `${+d.slice(5, 7)}/${+d.slice(8)}에 추가`) : on ? '예: 내일 오후 3시 예산 회의' : '할 일 추가'; };
+// 자세히 쓰는 창에서 저장했으면 뒤에 펼쳐 둔 입력 칸도 접는다
+const saved = en => () => { en.clear(); document.activeElement?.blur(); setOpen(false); };
 const setOpen = v => { const f = $('#qform'); if (!f || f.classList.contains('open') === v) return; f.classList.toggle('open', v); if (!v && !$('#quick').value) entry.clear(); hint(); };
 export function drawQuick() {
   if (!entry) return;
@@ -55,6 +57,6 @@ export async function submitEntry(en, form) {
   const ok = await runJob(job, { d, to });
   all.forEach(x => x.disabled = false); btn.textContent = '추가';
   if (ok) { en.clear(); toast(`${d.repeat ? repeatText(d.date, d.repeat) : dateText(d.date)} ‘${d.title}’을(를) ${to.map(t => t.name).join(', ')}에 저장했습니다.${S.demo ? ' 예시라서 실제로는 들어가지 않습니다.' : ''}`, undoAct([job], () => { if (en.input.isConnected && !en.input.value) { en.input.value = typed; en.input.focus({ preventScroll: true }); en.draw(); } })); if (en.input.isConnected) en.input.focus({ preventScroll: true }); if (form.id === 'qform') setOpen(false); }
-  else openEditor({ draft: d, picked: to.map(t => t.id), job, onSaved: en.clear });
+  else openEditor({ draft: d, picked: to.map(t => t.id), job, onSaved: saved(en) });
   if (job.ok.size) load();
 }

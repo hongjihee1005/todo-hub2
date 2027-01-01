@@ -12,7 +12,7 @@ export const today = () => C.toISO(new Date());
 // 담당자 색. 흰 글자가 잘 읽히는 색만 쓰고, 빨강은 밀린 일에만 쓰려고 뺐다
 export const PALETTE = ['#1d5fc4', '#0f7a55', '#b85c00', '#7a3fb8', '#c02a78', '#0b7f99', '#6b6b00', '#8a4b32', '#3f7f1f', '#4b46c8', '#96318f', '#4a6076'];
 export const S = {
-  demo: false, demoName: '김하늘', sheets: store.get('sheets', []), cals: [], calPick: store.get('calPick'),
+  demo: false, demoName: '홍지희', sheets: store.get('sheets', []), cals: [], calPick: store.get('calPick'),
   items: [], groups: [], errors: [], loading: false, at: null, needLogin: false,
   from: C.addDays(today(), -31), to: C.addDays(today(), 93),
   view: 'week', by: store.get('by', 'owner'), month: today().slice(0, 7), calDay: today(),

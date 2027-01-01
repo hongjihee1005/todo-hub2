@@ -52,10 +52,10 @@ test('묶기: 담당이 다르거나 날짜가 없으면 따로', () => {
 
 test('분류와 담당: 시트 열, 캘린더 저장 값', () => {
   a.equal(c.guessCols(['업무', '업무 구분', '담당']).cat, 1);
-  const cal = { id: 'x', accessRole: 'owner' }, ev = { id: 'e', summary: '회의', start: { date: '2026-03-05' }, end: { date: '2026-03-06' }, description: c.joinDesc('김하늘', '메모'), extendedProperties: { private: { todohub: '1', todohubCat: '예산' } } };
-  const i = c.eventToItem(ev, cal); a.deepEqual([i.owner, i.memo, i.cat], ['김하늘', '메모', '예산']);
-  const j = c.eventToItem({ ...ev, extendedProperties: undefined }, cal); a.deepEqual([j.owner, j.memo, j.cat], ['', '담당: 김하늘\n메모', '']); // 남이 만든 일정의 설명은 건드리지 않는다
-  const sheet = { src: 's', kind: 'sheet', row: 2, title: '회의', date: '2026-03-05', owner: '이바다', cat: '' }, g = c.groupItems([i, sheet]); a.equal(g.length, 1); a.equal(g[0].owner, '이바다'); a.equal(g[0].cat, '예산');
+  const cal = { id: 'x', accessRole: 'owner' }, ev = { id: 'e', summary: '회의', start: { date: '2026-03-05' }, end: { date: '2026-03-06' }, description: c.joinDesc('홍지희', '메모'), extendedProperties: { private: { todohub: '1', todohubCat: '예산' } } };
+  const i = c.eventToItem(ev, cal); a.deepEqual([i.owner, i.memo, i.cat], ['홍지희', '메모', '예산']);
+  const j = c.eventToItem({ ...ev, extendedProperties: undefined }, cal); a.deepEqual([j.owner, j.memo, j.cat], ['', '담당: 홍지희\n메모', '']); // 남이 만든 일정의 설명은 건드리지 않는다
+  const sheet = { src: 's', kind: 'sheet', row: 2, title: '회의', date: '2026-03-05', owner: '이현서', cat: '' }, g = c.groupItems([i, sheet]); a.equal(g.length, 1); a.equal(g[0].owner, '이현서'); a.equal(g[0].cat, '예산');
 });
 
 test('앱에서만 하는 완료 표시', () => {

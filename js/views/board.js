@@ -12,7 +12,7 @@ export function mountWeek(root) {
     <input type="search" id="q" placeholder="할 일, 담당, 분류, 시트 이름으로 찾기" aria-label="찾기" hidden><div id="board"></div>`;
   S.q = ''; mountDay($('#day'));
   $('#q').oninput = e => { S.q = e.target.value; drawBoard(); };
-  $('#find').onclick = () => { const q = $('#q'); q.hidden = !q.hidden; $('#find').setAttribute('aria-expanded', !q.hidden); if (q.hidden) { S.q = q.value = ''; drawBoard(); } else q.focus(); };
+  $('#find').onclick = () => { const q = $('#q'); q.hidden = !q.hidden; $('#find').setAttribute('aria-expanded', !q.hidden); $('#find').textContent = q.hidden ? '찾기' : '찾기 닫기'; if (q.hidden) { S.q = q.value = ''; drawBoard(); } else q.focus(); };
   $('#board').onclick = e => { if (e.target.dataset.tt) return openTimes(); if (e.target.id === 'share-week') return openShare(); if (e.target.id === 'bulk') return openBulk({ q: S.q }); if (e.target.id === 'year') { e.target.disabled = true; e.target.textContent = '불러오는 중입니다'; return void ensureRange(yearAgo(), S.to); } if (e.target.id === 'far') { S.far = true; drawBoard(); } if (e.target.id === 'fdone') { S.done = !S.done; drawWeek(); $('#fdone').focus({ preventScroll: true }); } };
   // 위아래 화살표로 목록을 훑는다
   $('#board').onkeydown = e => { const n = { ArrowDown: 1, ArrowUp: -1 }[e.key]; if (!n || !e.target.matches('.open')) return; const all = [...$('#board').querySelectorAll('.open')], x = all[all.indexOf(e.target) + n]; if (x) { e.preventDefault(); x.focus(); } };
