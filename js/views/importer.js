@@ -1,7 +1,7 @@
 // 공문·PDF·사진에서 할 일 만들기: 읽기 → 확인하고 고치기 → 저장
 import { findTasks } from '../notice.js';
 import { readFile, ACCEPT } from '../read-file.js';
-import { S, today, targets, newJob, runJob, validate, load, myName } from '../state.js';
+import { S, today, targets, newJob, runJob, validate, load, myName, people, cats, lostNote } from '../state.js';
 import { weekday } from '../core.js';
 import { $, $$, esc, toast, openDialog, closeDialog, dlgHead } from '../ui.js';
 
@@ -12,18 +12,24 @@ export function openImporter({ files = [], picked = targets().filter(t => t.on).
     <label class="drop" for="i-file"><b>파일이나 사진 고르기</b><span>공문(HWPX, HWP), PDF, 워드, 사진을 읽습니다. 여기에 끌어 놓거나 화면 캡처를 붙여 넣어도 됩니다.</span></label><input type="file" id="i-file" accept="${ACCEPT}" multiple>
     <p class="sub">파일은 이 기기 안에서만 읽고 어디에도 보내거나 저장하지 않습니다.</p>
     <details id="i-src"><summary>글로 붙여 넣기</summary><textarea id="i-text" rows="6" aria-label="공문이나 메시지 내용" placeholder="공문 내용이나 메시지를 붙여 넣으세요"></textarea><button type="button" class="btn" id="i-find">할 일 찾기</button></details>
-    <p id="i-step" role="status"></p><div id="i-list"></div>
-    <div id="i-save" hidden><p class="lead">저장할 곳</p><div id="i-to">${ts.map(t => `<label class="check"><input type="checkbox" name="to" value="${esc(t.id)}" ${picked.includes(t.id) ? 'checked' : ''}><span>${esc(t.name)}</span></label>`).join('') || '<p class="none">저장할 시트나 캘린더가 없습니다. 설정에서 먼저 연결해 주세요.</p>'}</div><p class="msg bad" role="alert"></p><button class="btn main wide"></button></div></form>`, 'wide');
+    <p id="i-step" role="status"></p><div id="i-all" hidden><span class="lead">모두에게 넣기</span><label>담당<input data-all="owner" list="i-owners" maxlength="60" value="${esc(myName())}"></label><label>분류<input data-all="cat" list="i-cats" maxlength="60" placeholder="예: 예산, 행사"></label></div>
+    <datalist id="i-owners">${people().map(n => `<option value="${esc(n)}">`).join('')}</datalist><datalist id="i-cats">${cats().map(n => `<option value="${esc(n)}">`).join('')}</datalist><div id="i-list"></div>
+    <div id="i-save" hidden><p class="lead">저장할 곳</p><div id="i-to">${ts.map(t => `<label class="check"><input type="checkbox" name="to" value="${esc(t.id)}" ${picked.includes(t.id) ? 'checked' : ''}><span>${esc(t.name)}</span></label>`).join('') || '<p class="none">저장할 시트나 캘린더가 없습니다. 설정에서 먼저 연결해 주세요.</p>'}</div><p class="sub lost" role="status"></p><p class="msg bad" role="alert"></p><button class="btn main wide"></button></div></form>`, 'wide');
   const fm = $('form', el), step = t => { $('#i-step').textContent = t; }, btn = $('.main', fm), live = n => n === turn && fm.isConnected;
-  const count = () => { const n = rows.filter(r => r.on && !r.saved).length; btn.textContent = n ? `${n}개 저장` : '저장할 일을 골라 주세요'; btn.disabled = !n; };
+  const common = k => $(`[data-all=${k}]`, fm).value.trim(), dests = () => $$('[name=to]:checked', fm).map(x => ts.find(t => t.id === x.value));
+  const doc = r => ({ title: r.title.replace(/\s*\n\s*/g, ' ').trim(), date: r.date, time: r.time, end: r.time ? r.end : '', owner: (r.owner ?? common('owner')).trim(), cat: (r.cat ?? common('cat')).trim(), memo: r.memo.trim(), done: false });
+  const lost = () => { $('.lost', fm).textContent = lostNote(dests(), rows.filter(r => r.on && !r.saved).map(doc)); };
+  const brief = r => { const d = doc(r); return [d.owner && `담당 ${d.owner}`, d.cat && `분류 ${d.cat}`, d.memo && '메모 있음'].filter(Boolean).join(', ') || '담당, 분류, 메모 넣기'; };
+  const count = () => { const n = rows.filter(r => r.on && !r.saved).length; btn.textContent = n ? `${n}개 저장` : '저장할 일을 골라 주세요'; btn.disabled = !n; lost(); };
   const draw = () => {
     $('#i-list').innerHTML = rows.length ? `<ul class="ilist">${rows.map((r, n) => `<li class="${r.saved ? 'saved' : ''}" data-n="${n}"><input type="checkbox" data-f="on" aria-label="저장하기" ${r.on ? 'checked' : ''} ${r.saved ? 'disabled' : ''}><div><textarea rows="1" data-f="title" aria-label="할 일" maxlength="300" ${r.saved ? 'disabled' : ''}>${esc(r.title)}</textarea>
-      <span class="iw"><input type="date" data-f="date" aria-label="날짜" value="${esc(r.date)}" ${r.saved ? 'disabled' : ''}><b>${r.date ? `(${weekday(r.date)})` : ''}</b><input type="time" data-f="time" aria-label="시간" value="${esc(r.time)}" ${r.saved ? 'disabled' : ''}></span>${r.memo ? `<small>${esc(r.memo)}</small>` : ''}${r.warn ? `<small class="bad">${esc(r.warn)}</small>` : ''}${r.err ? `<small class="bad">${esc(r.err)}</small>` : ''}${r.saved ? '<small class="good">저장했습니다</small>' : ''}</div></li>`).join('')}</ul>` : '';
-    $('#i-save').hidden = !rows.length; $$('.ilist textarea', fm).forEach(grow); count();
+      <span class="iw"><input type="date" data-f="date" aria-label="날짜" value="${esc(r.date)}" ${r.saved ? 'disabled' : ''}><b>${r.date ? `(${weekday(r.date)})` : ''}</b><input type="time" data-f="time" aria-label="시간" value="${esc(r.time)}" ${r.saved ? 'disabled' : ''}><span class="ie" ${r.time ? '' : 'hidden'}>~ <input type="time" data-f="end" aria-label="끝 시간" value="${esc(r.end)}" ${r.saved ? 'disabled' : ''}></span></span>${r.from ? `<small>${esc(r.from)}</small>` : ''}${r.saved ? '' : `<details ${r.open ? 'open' : ''}><summary>${esc(brief(r))}</summary><div class="im"><label>담당<input data-f="owner" list="i-owners" maxlength="60" value="${esc(r.owner ?? common('owner'))}"></label><label>분류<input data-f="cat" list="i-cats" maxlength="60" value="${esc(r.cat ?? common('cat'))}"></label><label class="w">메모<textarea rows="1" data-f="memo" maxlength="2000">${esc(r.memo)}</textarea></label></div></details>`}${r.warn ? `<small class="bad">${esc(r.warn)}</small>` : ''}${r.err ? `<small class="bad">${esc(r.err)}</small>` : ''}${r.saved ? '<small class="good">저장했습니다</small>' : ''}</div></li>`).join('')}</ul>` : '';
+    $('#i-save').hidden = $('#i-all').hidden = !rows.length; $$('.ilist textarea', fm).forEach(grow); count();
   };
   const grow = x => { x.style.height = 'auto'; x.style.height = x.scrollHeight + 'px'; };
+  const row = t => ({ ...t, from: t.memo, job: newJob() });
   const find = (text, more = []) => {
-    const { tasks } = findTasks(text, today()); rows = tasks.map(t => ({ ...t, job: newJob() })); draw();
+    const { tasks } = findTasks(text, today()); rows = tasks.map(row); draw();
     const past = tasks.filter(t => t.date < today()).length;
     step([tasks.length ? `할 일 ${tasks.length}개를 찾았습니다. 날짜를 확인하고 저장하세요.` : text.trim() ? '날짜가 적힌 할 일을 찾지 못했습니다. 아래 ‘읽은 글’에서 내용을 확인해 주세요.' : '글자를 찾지 못했습니다.', past && '지난 날짜와 날짜의 뜻이 분명하지 않은 것은 골라 두지 않았습니다.', scan && '사진은 글자를 잘못 읽을 수 있으니 날짜를 꼭 원본과 비교해 주세요.', ...more].filter(Boolean).join(' '));
     if (text.trim()) { $('#i-src summary').textContent = '읽은 글 보기'; if (!tasks.length) $('#i-src').open = true; }
@@ -38,17 +44,20 @@ export function openImporter({ files = [], picked = targets().filter(t => t.on).
     // 파일마다 공문 제목이 다르므로 따로 찾아 합친다
     $('#i-text').value = out.join('\n\n'); if (!out.length) return step(bad.join(' '));
     if (out.length === 1) return find(out[0], bad);
-    const all = out.flatMap(t => findTasks(t, today()).tasks); find(out.join('\n'), bad); rows = all.map(t => ({ ...t, job: newJob() })); draw(); step([`파일 ${out.length}개에서 할 일 ${all.length}개를 찾았습니다. 날짜를 확인하고 저장하세요.`, ...bad].join(' '));
+    const all = out.flatMap(t => findTasks(t, today()).tasks); find(out.join('\n'), bad); rows = all.map(row); draw(); step([`파일 ${out.length}개에서 할 일 ${all.length}개를 찾았습니다. 날짜를 확인하고 저장하세요.`, ...bad].join(' '));
   };
   $('#i-file').onchange = e => { read([...e.target.files]); e.target.value = ''; };
   $('#i-find').onclick = () => { turn++; scan = false; find($('#i-text').value); };
   fm.onpaste = e => { const fs = [...e.clipboardData.files]; if (fs.length) { e.preventDefault(); read(fs); } };
-  $('#i-list').oninput = e => { const li = e.target.closest('li'), k = e.target.dataset.f, r = li && rows[li.dataset.n]; if (!r) return; r[k] = k === 'on' ? e.target.checked : e.target.value; if (k === 'date') $('b', li).textContent = r.date ? `(${weekday(r.date)})` : ''; if (k === 'title') grow(e.target); if (k !== 'on' && !r.on) { r.on = true; $('[data-f=on]', li).checked = true; } count(); };
+  $('#i-list').oninput = e => { const li = e.target.closest('li'), k = e.target.dataset.f, r = li && rows[li.dataset.n]; if (!r) return; r[k] = k === 'on' ? e.target.checked : e.target.value; if (k === 'date') $('b', li).textContent = r.date ? `(${weekday(r.date)})` : ''; if (k === 'title' || k === 'memo') grow(e.target); if (k === 'time') $('.ie', li).hidden = !r.time; $('summary', li).textContent = brief(r); if (k !== 'on' && !r.on) { r.on = true; $('[data-f=on]', li).checked = true; } count(); };
+  $('#i-list').addEventListener('toggle', e => { const r = rows[e.target.closest('li')?.dataset.n]; if (r) { r.open = e.target.open; $$('textarea', e.target).forEach(grow); } }, true);
+  // 모두에게 넣은 값은 따로 고치지 않은 일에만 들어간다
+  $('#i-all').oninput = () => { $$('.ilist li', fm).forEach(li => { const r = rows[li.dataset.n]; if (r.saved) return; for (const k of ['owner', 'cat']) if (r[k] == null) $(`[data-f=${k}]`, li).value = common(k); $('summary', li).textContent = brief(r); }); lost(); };
+  $('#i-to').onchange = lost;
   fm.onsubmit = async e => {
-    e.preventDefault(); const msg = $('.msg', fm), to = $$('[name=to]:checked', fm).map(x => ts.find(t => t.id === x.value)), todo = rows.filter(r => r.on && !r.saved); msg.textContent = '';
+    e.preventDefault(); const msg = $('.msg', fm), to = dests(), todo = rows.filter(r => r.on && !r.saved); msg.textContent = '';
     if (!to.length) return void (msg.textContent = '저장할 곳을 하나 이상 골라 주세요.');
-    const doc = r => ({ title: r.title.replace(/\s*\n\s*/g, ' ').trim(), date: r.date, time: r.time, end: r.end > r.time && r.time ? r.end : '', owner: myName(), cat: '', memo: r.memo, done: false });
-    const wrong = todo.map(r => validate(doc(r), to.some(t => t.kind === 'cal'))).find(Boolean); if (wrong) return void (msg.textContent = wrong);
+    for (const r of todo) { const d = doc(r), wrong = validate(d, to.some(t => t.kind === 'cal')); if (wrong) return void (msg.textContent = (d.title ? `‘${d.title}’: ` : '') + wrong); }
     const lock = $$('input,textarea,button', fm); lock.forEach(x => x.disabled = true); let n = 0;
     for (const r of todo) { btn.textContent = `${todo.length}개 중 ${++n}개째 저장 중`; r.err = ''; if (await runJob(r.job, { d: doc(r), to })) r.saved = true; else r.err = Object.values(r.job.errs).join(' / '); }
     lock.forEach(x => x.disabled = false); const ok = todo.filter(r => r.saved).length; if (ok) load(); if (!fm.isConnected) return;

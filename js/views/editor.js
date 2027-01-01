@@ -1,6 +1,6 @@
 // 자세히 입력·수정 창
 import { addDays, fromISO, weekday } from '../core.js';
-import { S, today, people, cats, colorOf, targets, sourceOf, newJob, runJob, validate, load, changed } from '../state.js';
+import { S, today, people, cats, colorOf, targets, sourceOf, newJob, runJob, validate, load, changed, lostNote } from '../state.js';
 import { $, $$, esc, toast, openDialog, closeDialog } from '../ui.js';
 import { srcTag } from './rows.js';
 const KEYS = ['title', 'date', 'time', 'end', 'owner', 'cat', 'memo'];
@@ -21,7 +21,7 @@ export function openEditor({ g, draft, picked = [], job = newJob(), onSaved = ()
     <div class="fr"><label class="fl" for="e-memo">메모</label><div><textarea id="e-memo" rows="1" placeholder="덧붙일 내용">${esc(v.memo)}</textarea></div></div>
     ${g ? `<div class="fr"><span class="fl">위치</span><div class="at">${g.items.map(i => `<span>${srcTag(i.src)}${i.canEdit ? '' : `<small>${i.site ? '사이트에서 가져온 일정은 보기 전용입니다' : i.plan ? '월별 계획표는 보기 전용입니다' : '보기 권한만 있어 수정되지 않습니다'}</small>`}${st(i.src)}</span>`).join('')}</div></div>` : ''}
     ${ts.length ? `<${g ? 'details' : 'div'} class="to">${g ? '<summary>다른 곳에도 추가</summary>' : '<span class="fl">위치</span>'}<div>${ts.map(t => `<label class="check"><input type="checkbox" name="to" value="${esc(t.id)}" ${picked.includes(t.id) ? 'checked' : ''}>${srcTag(t.id)}${st(t.id)}</label>`).join('')}</div></${g ? 'details' : 'div'}>` : ''}
-    <div class="ef"><p class="msg bad" role="alert"></p><button class="btn main">${g ? '수정 저장' : '저장'}</button></div></form>`, 'edit');
+    <p class="sub lost" role="status"></p><div class="ef"><p class="msg bad" role="alert"></p><button class="btn main">${g ? '수정 저장' : '저장'}</button></div></form>`, 'edit');
   const fm = $('form', root), btn = $('.main', fm), msg = $('.msg', fm), all = $$('input,textarea,button:not(.main,.x)', fm), dirty = () => { fm.dataset.dirty = 1; };
   const grow = x => { x.style.height = 'auto'; x.style.height = x.scrollHeight + 'px'; };
   const drawDate = () => { const d = $('#e-date').value; $('#e-wd').textContent = d ? `(${weekday(d)})` : ''; $$('.jump button', fm).forEach(b => b.setAttribute('aria-pressed', d === jump(b.dataset.d))); };
@@ -50,7 +50,9 @@ export function openEditor({ g, draft, picked = [], job = newJob(), onSaved = ()
     ownInput(k, !!f.value && !known.includes(f.value) && !parts(f.value).every(x => known.includes(x)));
     w.onclick = e => { const n = e.target.dataset.pick; if (n) { f.value = f.value === n ? '' : n; dirty(); ownInput(k, false); drawWho(); } if (e.target.dataset.own) { ownInput(k, true); f.focus(); f.select(); } }; });
   drawWho();
-  fm.oninput = e => { dirty(); drawWho(); drawDate(); if (e.target.matches('textarea')) grow(e.target); };
+  const drawLost = () => { const d = Object.fromEntries(KEYS.map(k => [k, $('#e-' + k).value.trim()])); $('.lost', fm).textContent = lostNote($$('[name=to]:checked', fm).map(x => ts.find(t => t.id === x.value)), [d]); };
+  drawLost(); fm.addEventListener('click', () => drawLost());
+  fm.oninput = e => { dirty(); drawWho(); drawDate(); drawLost(); if (e.target.matches('textarea')) grow(e.target); };
   fm.onsubmit = async e => {
     e.preventDefault();
     const d = Object.fromEntries(KEYS.map(k => [k, (k === 'title' ? $('#e-title').value.replace(/\s*\n\s*/g, ' ') : $('#e-' + k).value).trim()])); d.done = false;

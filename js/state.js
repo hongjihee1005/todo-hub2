@@ -127,6 +127,10 @@ export function validate(d, hasCal) {
   if (d.end && (!d.time || d.end <= d.time)) return '끝 시간은 시작 시간보다 늦어야 합니다.';
   return '';
 }
+// 적었지만 그 시트에 열이 없어 저장되지 않을 내용을 미리 알린다
+const LABEL = { date: '날짜', time: '시간', owner: '담당', cat: '분류', memo: '메모' };
+export const lostNote = (to, ds) => to.filter(t => t.kind === 'sheet').map(t => [t.name, Object.keys(LABEL).filter(k => t.cfg.cols[k] == null && ds.some(d => d[k]))]).filter(([, ks]) => ks.length)
+  .map(([n, ks]) => `‘${n}’ 시트에는 ${ks.map(k => LABEL[k]).join(', ')} 열이 없어 그 내용은 저장되지 않습니다.`).join(' ');
 const patchItem = (i, ch) => i.kind === 'cal' ? G.patchEvent(i.src.slice(4), i, ch) : G.patchRow(S.sheets.find(s => s.id === i.src), i, ch);
 // 날짜만 옮기기. 되돌릴 때 같은 항목을 찾도록 저장 위치로 찾는다
 export const same = g => S.groups.find(x => x.items.some(i => g.items.some(j => i.src === j.src && (i.eventId ? i.eventId === j.eventId : i.row === j.row))));
