@@ -17,6 +17,7 @@ const WHEN = { eve: '전날 오후 6시', m60: '1시간 전', m10: '10분 전' }
 // 설정은 다섯 묶음으로 접어 두고, 하나를 누르면 다른 것은 접힌다
 const mainCal = () => S.cals.find(c => c.primary)?.id || 'primary';
 const opened = new Set();
+let qrOpen = false;
 let sure = {}; // 해제하려고 한 번 누른 시트. 그사이 화면이 다시 그려져도 기억한다
 export const openGroup = k => { opened.clear(); opened.add(k); };
 const grp = (k, title, now, html) => `<details class="grp" data-g="${k}" ${opened.has(k) || (k === 'link' && !S.sheets.length) ? 'open' : ''}><summary><b>${title}</b><span>${esc(now)}</span></summary><div>${html}</div></details>`;
@@ -53,7 +54,8 @@ export function drawConnect() {
      <button class="btn" id="share" ${S.sheets.length && !S.demo ? '' : 'disabled'}>설정 링크 복사</button>${S.demo ? '<p class="sub">예시 화면에서는 보낼 수 없습니다.</p>' : ''}</section>
    ${S.trash.length ? `<section id="trash"><h2>최근 지운 일</h2><p class="sub">이 기기에서 지운 일 ${S.trash.length}개입니다. 20개까지 남습니다. ‘다시 쓰기’를 누르면 내용이 채워진 입력 창이 열립니다.</p><ul class="conn">${S.trash.map((x, i) => `<li><div><b>${esc(x.title)}</b><small>${[x.date && `${x.date.replace(/-/g, '. ')}.`, x.where.join(', ')].filter(Boolean).map(esc).join(', ')}</small></div><button class="btn" data-back="${i}">다시 쓰기</button></li>`).join('')}</ul><button class="link" id="trashno">목록 비우기</button></section>` : ''}
    ${S.demo ? '' : '<section><button class="btn" id="logout">로그아웃</button></section>'}`)}
-   <p class="maker"><img src="icons/maker.webp" width="28" height="28" alt="">만든사람: 초등교사 홍지희<small>오류나 궁금한 점이 있으면 알려 주세요.</small><a href="https://open.kakao.com/o/gbHWk13i" target="_blank" rel="noopener noreferrer">오픈채팅으로 문의하기</a></p>`;
+   <p class="maker"><img src="icons/maker.webp" width="28" height="28" alt="">만든사람: 초등교사 홍지희<small>오류나 궁금한 점이 있으면 알려 주세요.</small><a href="https://open.kakao.com/o/gbHWk13i" target="_blank" rel="noopener noreferrer">오픈채팅으로 문의하기</a><button type="button" id="askqr" aria-expanded="${qrOpen}" aria-controls="askimg">QR코드</button><img id="askimg" src="icons/ask-qr.png" width="160" height="160" alt="오픈채팅 문의 QR코드" ${qrOpen ? '' : 'hidden'}></p>`;
+  $('#askqr').onclick = e => { qrOpen = !qrOpen; $('#askimg').hidden = !qrOpen; e.target.setAttribute('aria-expanded', qrOpen); if (qrOpen) $('#askimg').scrollIntoView({ block: 'nearest' }); };
   $$('.grp', el).forEach(d => { d.ontoggle = e => { if (e.target === d) d.open ? opened.add(d.dataset.g) : opened.delete(d.dataset.g); }; $('summary', d).onclick = () => { if (!d.open) $$('.grp[open]', el).forEach(x => { x.open = false; }); }; });
   deptList($('#deptbox'), { bulk: true });
   $$('[data-back]').forEach(b => { b.onclick = () => { const { where, at, ...draft } = S.trash[b.dataset.back]; openEditor({ draft, picked: targets().filter(t => t.on).map(t => t.id) }); }; });
