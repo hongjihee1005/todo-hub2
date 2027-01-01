@@ -11,6 +11,8 @@ export function toast(msg, action) { // action: { label, run, ms }
 }
 // 다른 글을 쓰기 시작하면 알림을 치운다. 오래 남는 ‘되돌리기’ 알림이 단추를 가리지 않게 한다
 document.addEventListener('input', e => { if (e.target.matches('input:not([type=checkbox]),textarea') && $('#toast button')) $('#toast').className = ''; });
+// 길어지는 이름표 목록은 앞의 몇 개만 보이고 ‘더 보기’로 펼친다
+document.addEventListener('click', e => { if (e.target.dataset?.more != null) { const w = e.target.closest('.ws'); w.classList.add('all'); $('.who:nth-of-type(5)', w)?.focus({ preventScroll: true }); } });
 // kind: 'side'(수정 창) | 'wide'(열 연결)
 export function openDialog(html, kind = 'side') {
   const d = $('#dialog'); d.className = kind; d.innerHTML = `<div class="dlg">${html}</div>`;

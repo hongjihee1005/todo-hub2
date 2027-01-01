@@ -25,7 +25,7 @@ export function makeEntry({ input, out, day, places, cal }) {
     $('.rd', out).textContent = [dateText(d.date), d.repeat && repeatText(d.date, d.repeat), d.time && span12(d.time, d.end), d.owner, d.cat].filter(Boolean).join(', '); $('.pt', out).textContent = places().length ? `${places().join(', ')}에 저장` : '저장할 곳을 골라 주세요';
     $('.ap', out).innerHTML = d.guess ? `<span class="seg" role="group" aria-label="오전 오후">${[['am', '오전', !pm], ['pm', '오후', pm]].map(([k, n, on]) => `<button type="button" data-half="${k}" aria-pressed="${on}">${n}</button>`).join('')}</span><small>${half ? '' : '맞는지 골라 주세요'}</small>` : '';
     $('.cat', out).classList.toggle('plain', S.by !== 'cat');
-    const pick = (k, name, all, now) => { $(`[data-k=${k}]`, out).innerHTML = `<small>${name}</small>` + all.slice(0, 12).map(n => `<button type="button" class="who" data-pick="${esc(n)}" style="--c:${colorOf(n, k)}" aria-pressed="${now.includes(n)}">${esc(n)}</button>`).join('') + (k === 'cat' ? '<small>새 분류는 #이름</small>' : ''); };
+    const pick = (k, name, all, now) => { $(`[data-k=${k}]`, out).innerHTML = `<small>${name}</small>` + all.slice(0, 12).map(n => `<button type="button" class="who" data-pick="${esc(n)}" style="--c:${colorOf(n, k)}" aria-pressed="${now.includes(n)}">${esc(n)}</button>`).join('') + '<button type="button" class="more" data-more>더 보기</button>' + (k === 'cat' ? '<small class="tip">새 분류는 #이름</small>' : ''); };
     pick('owner', '담당', people(), d.owner.split(/\s*[,/·]\s*/)); pick('cat', '분류', cats(), [d.cat]);
   };
   out.addEventListener('click', e => {

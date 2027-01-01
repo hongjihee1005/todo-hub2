@@ -4,9 +4,10 @@ import { store } from '../store.js';
 import { S, today, people, cats, colorOf, targets, sourceOf, newJob, runJob, validate, load, changed, lostNote, canDelete, removeTask, seriesOf, remindOn, keepsMemo, persist } from '../state.js';
 import { $, $$, esc, toast, openDialog, closeDialog } from '../ui.js';
 import { copyText } from './share.js';
+import { timeBox, setTime } from './timebox.js';
 import { KINDS, yearEnd, repeatText } from '../repeat.js';
 import { hasRemind, canDrive, saveFile, AuthError } from '../google.js';
-import { INFO, pic, split, join, findPhone, safeUrl, readRoll, writeRoll, freshRoll } from '../info.js';
+import { INFO, pic, tab, split, join, findPhone, safeUrl, readRoll, writeRoll, freshRoll } from '../info.js';
 import { srcTag, again, undoAct, dateText } from './rows.js';
 const KEYS = ['title', 'date', 'time', 'end', 'owner', 'cat', 'memo'];
 
@@ -17,13 +18,13 @@ export function openEditor({ g, draft, picked = [], job = newJob(), onSaved = ()
   const v = g || draft, had = split(v.memo), ts = targets().filter(t => !g?.items.some(i => i.src === t.id)), merged = g?.items.some(i => i.dateMerged);
   const st = id => `<i data-st="${esc(id)}"></i>`;
   // 이름표를 눌러 고르고, 목록에 없는 이름은 '직접 쓰기'로 적는다
-  const picks = (k, name, all) => `<div class="fr" role="group" aria-label="${name}"><span class="fl" aria-hidden="true">${pic(k)}${name}</span><div class="ws ${k === 'cat' && S.by !== 'cat' ? 'plain' : ''}" data-k="${k}">${all.slice(0, 12).map(n => `<button type="button" class="who" data-pick="${esc(n)}" style="--c:${colorOf(n, k)}">${esc(n)}</button>`).join('')}<button type="button" class="own-in" data-own="${k}" aria-label="${name} 직접 쓰기">+ 직접</button><input id="e-${k}" aria-label="${name} 직접 쓰기" placeholder="${k === 'cat' ? '예: 예산, 행사' : '이름'}" value="${esc(v[k] || '')}" hidden></div></div>`;
+  const picks = (k, name, all) => `<div class="fr" role="group" aria-label="${name}"><span class="fl" aria-hidden="true">${pic(k)}${name}</span><div class="ws ${k === 'cat' && S.by !== 'cat' ? 'plain' : ''}" data-k="${k}">${all.slice(0, 12).map(n => `<button type="button" class="who" data-pick="${esc(n)}" style="--c:${colorOf(n, k)}">${esc(n)}</button>`).join('')}<button type="button" class="more" data-more>더 보기</button><button type="button" class="own-in" data-own="${k}" aria-label="${name} 직접 쓰기">+ 직접</button><input id="e-${k}" aria-label="${name} 직접 쓰기" placeholder="${k === 'cat' ? '예: 예산, 행사' : '이름'}" value="${esc(v[k] || '')}" hidden></div></div>`;
   const bells = g ? g.items.filter(i => i.kind === 'cal' && i.canEdit) : [];
   const locked = g && !g.items.some(i => i.canEdit), noCat = g && !locked && !g.items.some(holdsCat);
   const root = openDialog(`<form autocomplete="off"><h2 class="vh">${g ? '할 일 수정' : '새 할 일'}</h2>
     <div class="eh"><button type="button" class="x" data-act="close" aria-label="닫기" title="닫기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button><textarea id="e-title" rows="1" maxlength="500" aria-label="할 일" placeholder="할 일">${esc(v.title)}</textarea></div>
-    <div class="fr"><label class="fl" for="e-date">${pic('date')}날짜</label><div><span class="dt"><input type="date" id="e-date" value="${esc(v.date)}"><b id="e-wd"></b></span><span class="jump" role="group" aria-label="날짜 바로 고르기"><button type="button" data-d="0">오늘</button><button type="button" data-d="1">내일</button><button type="button" data-d="mon">다음 월요일</button></span>${merged ? '<p class="sub">병합된 날짜 칸이 있어, 그 시트의 날짜는 시트에서 직접 바꿔야 합니다.</p>' : ''}</div></div>
-    <div class="fr"><label class="fl" for="e-time">${pic('time')}시간</label><div><button type="button" id="addtime">시간 넣기</button><span class="tm"><input type="time" id="e-time" aria-label="시작 시간" value="${esc(v.time)}"><span aria-hidden="true">~</span><input type="time" id="e-end" aria-label="끝 시간" value="${esc(v.end)}"><button type="button" id="notime" aria-label="시간 지우기" title="시간 지우기">✕</button></span></div></div>
+    <div class="fr"><label class="fl" for="e-date">${pic('date')}날짜</label><div><span class="dt"><input type="date" id="e-date" value="${esc(v.date)}"><b id="e-wd"></b></span><span class="jump" role="group" aria-label="날짜 바로 고르기"><button type="button" data-d="0">오늘</button><button type="button" data-d="1">내일</button><button type="button" data-d="mon" aria-label="다음 월요일">다음 월</button></span>${merged ? '<p class="sub">병합된 날짜 칸이 있어, 그 시트의 날짜는 시트에서 직접 바꿔야 합니다.</p>' : ''}</div></div>
+    <div class="fr"><span class="fl">${pic('time')}시간</span><div><button type="button" id="addtime">시간 넣기</button><span class="tm">${timeBox(v.time, v.end, k => `id="e-${k}"`)}<button type="button" id="notime" aria-label="시간 지우기" title="시간 지우기">✕</button></span></div></div>
     ${g ? '' : `<div class="fr"><label class="fl" for="e-rep">${pic('repeat')}반복</label><div><select id="e-rep"><option value="">안 함</option>${Object.entries(KINDS).map(([k, n]) => `<option value="${k}" ${v.repeat?.f === k ? 'selected' : ''}>${n}</option>`).join('')}</select><span class="ru" hidden><input type="date" id="e-until" aria-label="반복이 끝나는 날짜" value="${esc(v.repeat?.until || '')}">까지</span><small id="e-reptext" role="status"></small></div></div>`}
     ${!g || bells.length ? `<div class="fr" id="e-bell"><span class="fl">${pic('bell')}알림</span><div><button type="button" class="tog" id="e-remind" aria-pressed="${g ? bells.every(hasRemind) : v.remind ?? remindOn()}">전날 오후 6시</button><small class="sub">구글 캘린더가 알립니다</small></div></div>` : ''}
     ${picks('owner', '담당', people())}${picks('cat', '분류', cats())}${noCat ? '<p class="sub in">이 시트에는 ‘분류’ 열이 연결되어 있지 않아 분류를 저장할 수 없습니다.</p>' : ''}
@@ -31,8 +32,8 @@ export function openEditor({ g, draft, picked = [], job = newJob(), onSaved = ()
     <div class="fr" id="e-more"><span class="fl">${pic('plus')}추가</span><div class="adds">${Object.keys(INFO).map(k => `<button type="button" data-add="${k}" ${had[k] ? 'hidden' : ''}>${pic(k)}${INFO[k]}</button>`).join('')}</div></div>
     <div class="fr"><label class="fl" for="e-memo">${pic('memo')}메모</label><div><textarea id="e-memo" rows="1" placeholder="덧붙일 내용">${esc(had.note)}</textarea></div></div>
     ${g ? `<div class="fr"><span class="fl">${pic('save')}위치</span><div class="at">${g.items.map(i => `<span>${srcTag(i.src)}${i.canEdit ? '' : `<small>${i.site ? '사이트에서 가져온 일정은 보기 전용입니다' : i.plan ? '월별 계획표는 보기 전용입니다' : '보기 권한만 있어 수정되지 않습니다'}</small>`}${st(i.src)}</span>`).join('')}</div></div>` : ''}
-    ${ts.length ? `<${g ? 'details' : 'div'} class="to">${g ? '<summary>다른 곳에도 추가</summary>' : `<span class="fl">${pic('save')}위치</span>`}<div>${ts.map(t => `<label class="check"><input type="checkbox" name="to" value="${esc(t.id)}" ${picked.includes(t.id) ? 'checked' : ''}>${srcTag(t.id)}${st(t.id)}</label>`).join('')}</div></${g ? 'details' : 'div'}>` : ''}
-    <p class="sub lost" role="status"></p><div class="ef">${g ? '<button type="button" class="link erase">삭제</button><button type="button" class="link" id="e-again">새로 만들기</button><button type="button" class="link" id="e-tell">전달 글 복사</button>' : ''}<p class="msg bad" role="alert"></p><button class="btn main">${g ? '수정 저장' : '저장'}</button></div></form>`, 'edit');
+    ${ts.length ? `<details class="to ${g ? '' : 'dest'}"><summary>${g ? '다른 곳에도 추가' : `<span class="fl">${pic('save')}위치</span><span id="e-where"></span>`}</summary><div>${ts.map(t => `<label class="check"><input type="checkbox" name="to" value="${esc(t.id)}" ${picked.includes(t.id) ? 'checked' : ''}>${srcTag(t.id)}${st(t.id)}</label>`).join('')}</div></details>` : ''}
+    <p class="sub lost" role="status"></p><div class="ef">${g ? `<button type="button" class="link erase">${tab('trash', '삭제')}</button><button type="button" class="link" id="e-again">${tab('plus', '새로 만들기')}</button><button type="button" class="link" id="e-tell">${tab('send', '전달 글 복사')}</button>` : ''}<p class="msg bad" role="alert"></p><button class="btn main">${g ? '수정 저장' : '저장'}</button></div></form>`, 'edit');
   const fm = $('form', root), btn = $('.main', fm), msg = $('.msg', fm), all = $$('input,select,textarea,button:not(.main,.x)', fm), dirty = () => { fm.dataset.dirty = 1; };
   const grow = x => { x.style.height = 'auto'; x.style.height = x.scrollHeight + 'px'; };
   const drawDate = () => { const d = $('#e-date').value; $('#e-wd').textContent = d ? `(${weekday(d)})` : ''; $$('.jump button', fm).forEach(b => b.setAttribute('aria-pressed', d === jump(b.dataset.d))); };
@@ -43,8 +44,8 @@ export function openEditor({ g, draft, picked = [], job = newJob(), onSaved = ()
   if (bell) bell.onclick = () => { bell.setAttribute('aria-pressed', !rings()); dirty(); };
   const drawTime = on => { $('.tm', fm).hidden = !on; $('#addtime').hidden = on; };
   $('.jump', fm).onclick = e => { const k = e.target.dataset.d; if (k) { dirty(); $('#e-date').value = jump(k); drawDate(); drawRep(); } };
-  $('#addtime').onclick = () => { drawTime(true); $('#e-time').focus(); };
-  $('#notime').onclick = () => { if ($('#e-time').value || $('#e-end').value) dirty(); $('#e-time').value = $('#e-end').value = ''; drawTime(false); $('#addtime').focus(); };
+  $('#addtime').onclick = () => { drawTime(true); $('#e-time').focus(); if (matchMedia('(pointer:coarse)').matches) try { $('#e-time').showPicker(); } catch { /* 칸을 눌러 연다 */ } };
+  $('#notime').onclick = () => { if ($('#e-time').value || $('#e-end').value) dirty(); setTime($('.tp', fm), '', ''); drawTime(false); drawLost(); $('#addtime').focus(); };
   $('#e-title').onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); fm.requestSubmit(); } };
   drawDate(); drawRep(); drawTime(!!(v.time || v.end)); $$('textarea', fm).forEach(grow);
   // 장소·전화·링크는 쓸 때만 칸을 펼치고, ✕로 지운다
@@ -77,7 +78,7 @@ export function openEditor({ g, draft, picked = [], job = newJob(), onSaved = ()
     $('[data-yes]', box).onclick = wipe(false); if (series) $('[data-all]', box).onclick = wipe(true);
   };
   const status = (id, t) => { const el = $$('[data-st]', fm).find(x => x.dataset.st === id); if (el) { el.textContent = t; el.className = { 저장됨: 'good', 실패: 'bad' }[t] || 'sub'; } };
-  const showFailure = () => {
+  const showFailure = () => { if ($('.dest', fm)) $('.dest', fm).open = true;
     if ($('details', fm)) $('details', fm).open = true;
     msg.innerHTML = Object.entries(job.errs).map(([id, m]) => esc(`${sourceOf(id).name}: ${m}`)).join('<br>');
     fm.dataset.dirty = 1; btn.disabled = false; btn.textContent = job.ok.size ? '실패한 곳만 다시 저장' : '다시 저장';
@@ -98,7 +99,9 @@ export function openEditor({ g, draft, picked = [], job = newJob(), onSaved = ()
   const memo = () => { const now = { place: $('#e-place').value.trim(), phone: $('#e-phone').value.trim(), url: $('#e-url').value.trim(), roll: $('#e-roll').value.trim(), file: pick ? '파일' : $('#e-file').value.trim(), note: $('#e-memo').value.trim() }; return Object.keys(now).every(k => now[k] === had[k].trim()) ? v.memo || '' : join(now); };
   const drawGo = () => { const t = findPhone($('#e-phone').value), u = safeUrl($('#e-url').value), w = pick ? '' : safeUrl($('#e-file').value), set = (k, h) => { const x = $(`[data-go=${k}]`, fm); x.hidden = !h; if (h) x.href = h; else x.removeAttribute('href'); }; set('phone', t && 'tel:' + t.replace(/\D/g, '')); set('url', u); set('file', w); };
   drawGo();
-  const drawLost = () => { const d = Object.fromEntries(KEYS.map(k => [k, k === 'memo' ? memo() : $('#e-' + k).value.trim()])); $('.lost', fm).textContent = lostNote($$('[name=to]:checked', fm).map(x => ts.find(t => t.id === x.value)), [d]); };
+  // 저장할 곳은 이름만 보이게 접어 두고, 하나도 안 골랐으면 펼친다
+  const drawWhere = () => { const w = $('#e-where', fm), xs = $$('[name=to]:checked', fm).map(x => ts.find(t => t.id === x.value).name); if (!w) return; w.textContent = xs.join(', ') || '저장할 곳을 골라 주세요'; if (!xs.length) $('.dest', fm).open = true; };
+  const drawLost = () => { drawWhere(); const d = Object.fromEntries(KEYS.map(k => [k, k === 'memo' ? memo() : $('#e-' + k).value.trim()])); $('.lost', fm).textContent = lostNote($$('[name=to]:checked', fm).map(x => ts.find(t => t.id === x.value)), [d]); };
   drawLost(); fm.addEventListener('click', () => drawLost());
   fm.oninput = e => { dirty(); drawWho(); drawDate(); drawRep(); drawLost(); drawGo(); if (e.target.matches('textarea')) grow(e.target); };
   fm.onsubmit = async e => {

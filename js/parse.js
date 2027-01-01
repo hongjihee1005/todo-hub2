@@ -1,5 +1,6 @@
-// 한 줄 입력("내일 오후 3시 예산 회의 @김하늘")에서 날짜·시간·담당을 뽑는다
+// 한 줄 입력("내일 오후 3시 예산 회의 @홍지희")에서 날짜·시간·담당을 뽑는다
 import { addDays, fromISO, toISO, dayDiff } from './core.js';
+import { toMin, toTime } from './times.js';
 const pad = n => String(n).padStart(2, '0');
 const B = '(?<=^|\\s)', E = '(?:까지|부터|에)?(?=\\s|$)';
 const WD = '일월화수목금토';
@@ -28,7 +29,7 @@ function readRepeat(m, t) {
   return { f: 'month', day, date: on(0) >= t ? on(0) : on(1) };
 }
 const AP = '(?:(오전|오후|아침|저녁|밤)\\s*)?', HM = '(\\d{1,2})(?::(\\d{2})|시(?:\\s*(\\d{1,2})분|\\s*(반))?)';
-const TIME = new RegExp(`${B}${AP}${HM}(?:\\s*[~-]\\s*${AP}${HM})?${E}`);
+const TIME = new RegExp(`${B}${AP}${HM}(?:\\s*(?:[~-]|부터|에서)\\s*${AP}${HM})?${E}`);
 function clock(ap, h, colon, min, half) {
   h = +h; const m = colon ? +colon : half ? 30 : +(min || 0);
   if (/오후|저녁|밤/.test(ap || '') && h < 12) h += 12;
@@ -52,6 +53,9 @@ export function parseQuick(text, today) {
     out.guess = !!out.time && !m[1] && !pad0 && +m[2] >= 1 && +m[2] <= 12;
     if (out.time && m[7]) { const e = clock(m[6] || (+m[7] >= +m[2] ? m[1] : ''), m[7], m[8], m[9], m[10]); if (e > out.time) out.end = e; }
     if (out.time) cut(m);
+    // "3시부터 40분간", "2시 1시간 30분 동안"
+    const span = out.time && !out.end && s.match(/(?<=\s)(?:(\d{1,2})시간(?:\s*(\d{1,2})분)?|(\d{1,3})분)\s*(?:간|동안)(?=\s)/), n = span ? (+span[1] || 0) * 60 + +(span[2] || span[3] || 0) : 0;
+    if (n && toMin(out.time) + n < 1440) { out.end = toTime(toMin(out.time) + n); cut(span); }
   }
   out.title = s.replace(/\s+/g, ' ').trim();
   return out;
