@@ -5,10 +5,10 @@ import { store } from './store.js';
 import { drawLogo } from './logo.js';
 import { addDays } from './core.js';
 import { today, syncMarks, syncSites, refreshSite, S, load, onChange, changed, restoreCache, persist } from './state.js';
-import { $, $$, esc, toast, openDialog, closeDialog } from './ui.js';
+import { $, $$, esc, toast, openDialog, closeDialog, fitWide } from './ui.js';
 import { receiveLink, acceptIncoming } from './setup-link.js';
 import { mountQuick, drawQuick, quickToggle } from './views/quick.js';
-import { mountFilter, drawFilter, clearWho } from './views/filter.js';
+import { mountFilter, drawFilter, clearWho, settle } from './views/filter.js';
 import { mountWeek, drawWeek } from './views/board.js';
 import { mountCalendar, drawCalendar, addHere } from './views/calendar.js';
 import { mountConnect, drawConnect, openGroup } from './views/connect.js';
@@ -22,12 +22,12 @@ const VIEWS = { week: ['주간', mountWeek, drawWeek], month: ['월간', mountCa
 const icon = d => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
 const GEAR = icon('<path d="M10.2 5.3L10.5 2.8L13.5 2.8L13.8 5.3L15.4 6.0L17.5 4.5L19.5 6.5L18.0 8.5L18.7 10.2L21.2 10.5L21.2 13.5L18.7 13.8L18.0 15.4L19.5 17.5L17.5 19.5L15.4 18.0L13.8 18.7L13.5 21.2L10.5 21.2L10.2 18.7L8.5 18.0L6.5 19.5L4.5 17.5L6.0 15.5L5.3 13.8L2.8 13.5L2.8 10.5L5.3 10.2L6.0 8.5L4.5 6.5L6.5 4.5L8.5 6.0z"/><circle class="h" cx="12" cy="12" r="2.9"/>');
 const TURN = icon('<path d="M19.5 12a7.5 7.5 0 1 1-2.4-5.5M19.8 3.4v4.4h-4.4"/>');
-const page = w => `<span class="tile" aria-hidden="true">${w}</span>`, WEEK = page('주'), MONTH = page('월');
+const WEEK = icon('<path d="M4 5.500h16M4 12h16M4 18.500h10"/>'), MONTH = icon('<path d="M4 5.500h16v14.500H4zM4 10h16M9.300 10v10M14.700 10v10M4 15h16"/>');
 const link = (k, pic) => `<a href="#${k}" data-nav="${k}" aria-label="${VIEWS[k][0]}" title="${VIEWS[k][0]}">${pic}<em>${VIEWS[k][0]}</em></a>`;
 
 function shell() {
-  $('#app').innerHTML = `<header><div class="in top"><a class="brand" href="#week"><img id="logo" alt="">T할일모아</a><div id="qbox"></div><div class="menu"><nav class="views" aria-label="보기">${link('week', WEEK)}${link('month', MONTH)}</nav><div id="filter"></div><span class="tools">${link('connect', GEAR)}<button data-act="refresh">${TURN}<em>새로고침</em></button></span></div></div></header>
-    <main class="in"><div id="notes"></div><div id="view"></div></main>`;
+  $('#app').innerHTML = `<header><div class="in top"><a class="brand" href="#week"><img id="logo" alt="">T할일모아</a><button id="turn" data-act="refresh">${TURN}</button><div id="wday" hidden><p id="wdate"></p><div id="wcal" class="cal" role="group" aria-label="날짜 고르기"></div></div><div class="menu"><nav class="views" aria-label="보기">${link('week', WEEK)}${link('month', MONTH)}</nav><div id="filter"></div><span class="tools">${link('connect', GEAR)}</span></div></div></header>
+    <main class="in"><div id="qbox"></div><div id="notes"></div><div id="view"></div></main>`;
   mountQuick($('#qbox')); mountFilter($('#filter')); onChange(draw); drawLogo(); route();
 }
 function route() {
@@ -37,8 +37,12 @@ function route() {
   if (S.view !== 'week') S.q = '';
   $$('[data-nav]').forEach(a => a.dataset.nav === S.view ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
   $('#qbox').hidden = S.view === 'connect'; $('#filter').hidden = S.view === 'connect'; $('header').className = 'h-' + S.view; $('#view').className = 'v-' + S.view; $('main').className = 'in m-' + S.view;
-  VIEWS[S.view][1]($('#view')); draw(); scrollTo(0, 0);
+  $('#wday').hidden = S.view !== 'week';
+  VIEWS[S.view][1]($('#view')); settle(); draw(); scrollTo(0, 0);
 }
+// 창 크기나 글자 크기가 바뀌어 PC 화면과 좁은 화면이 갈리면 다시 그린다. 쓰던 글은 두고 화면만 바꾼다
+const refit = () => { if (fitWide() && $('#view') && S.view !== 'connect') route(); else if ($('#view')) settle(); };
+addEventListener('resize', refit); addEventListener('textsize', refit);
 function draw() {
   $('#notes').innerHTML = [
     S.demo && G.configured() && `<p class="demo">예시 데이터입니다. <button class="btn" data-act="exitdemo">예시 끝내기</button></p>`,
@@ -60,9 +64,9 @@ async function startDemo() {
   Object.assign(S, { demo: true, sheets: d.demoConfig(), calPick: null, saveTo: null, siteFar: {}, marks: {}, pend: {}, news: [], trash: [], span: null, items: [], groups: [], at: null, needLogin: false, who: '', colors: {} }); shell(); return load();
 }
 function welcome(err) {
-  $('#app').innerHTML = `<div class="welcome"><h1>캘린더와 여러 시트의 할 일을 한 화면에 모아 봅니다</h1><p>새로 쓴 일은 내가 정한 한 곳에 저장하고, 완료 표시까지 한 번에 합니다.</p>${err ? `<p class="warn">${esc(err)}</p>` : ''}
+  $('#app').innerHTML = `<div class="welcome"><div class="wl"><p class="wname"><img src="icons/board-192.png" alt="">T할일모아</p><h1>캘린더와 여러 시트의 할&nbsp;일을 한&nbsp;화면에 모아 봅니다</h1><p>새로 쓴 일은 내가 정한 한 곳에 저장하고, 완료 표시까지 한 번에 합니다.</p>${err ? `<p class="warn">${esc(err)}</p>` : ''}
     <button class="btn main" data-act="login">구글로 로그인</button> <button class="btn" data-act="demo">예시로 둘러보기</button>
-    <p class="wlinks"><a href="https://hongjihee1005.github.io/hong_teacher/work/todo/index.html">처음 사용 안내</a><a href="privacy.html">개인정보 안내</a></p></div>`;
+    <p class="wlinks"><a href="https://hongjihee1005.github.io/hong_teacher/work/todo/index.html">처음 사용 안내</a><a href="privacy.html">개인정보 안내</a></p></div><img class="wpic" src="icons/week.webp" width="1440" height="900" alt="이번 주 할 일이 날짜마다 한 칸씩 놓인 주간 화면"></div>`;
 }
 // 켜 둔 채 자정이 지나면 오늘로 넘어간다. 다른 날을 보고 있었으면 그대로 둔다
 let day = today();
@@ -125,5 +129,5 @@ function start() {
   if (r?.ask) { if (r.error) toast(r.error); else G.driveFolder().then(() => { toast('파일 저장을 켰습니다.'); changed(); }).catch(e => { S.driveErr = e.message; changed(); }); }
 }
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
-document.documentElement.dataset.size = store.get('size') || '';
+document.documentElement.dataset.size = store.get('size') || ''; fitWide();
 start();

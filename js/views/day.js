@@ -1,7 +1,7 @@
 // 주간 화면의 윗부분: 한 주 날짜 줄과 고른 날의 시간표. 빈 시간을 누르면 그 시간이 적힌 채로 입력을 시작한다
 import { S, today, visible, covers, byTime, ensureRange, changed, persist } from '../state.js';
 import { dayDiff, addDays, fromISO, weekday, time12 } from '../core.js';
-import { $, esc } from '../ui.js';
+import { $, esc, wide } from '../ui.js';
 import { list, block, md, dateText, dayClass } from './rows.js';
 import { quickToggle, quickAt } from './quick.js';
 import { miniCal } from './minical.js';
@@ -13,8 +13,9 @@ export const openTimes = () => { S.full = !S.timed; S.fold = false; persist('fol
 export const isSoon = g => { const n = g.date ? dayDiff(today(), g.date) : 0; return n >= 1 && n <= 3 && g.tracked && !g.done && !g.time && !g.until; };
 const H = 3.3; // 한 시간의 높이(rem)
 const min = t => +t.slice(0, 2) * 60 + +t.slice(3);
-function go(d, focus) { S.calDay = d; S.month = d.slice(0, 7); changed(); ensureRange(addDays(d, -7), addDays(d, 8)); if (focus) $(`#strip [data-day="${d}"]`)?.focus(); }
+export function go(d, focus) { S.calDay = d; S.month = d.slice(0, 7); changed(); ensureRange(addDays(d, -7), addDays(d, 8)); if (focus) $(`#strip [data-day="${d}"]`)?.focus(); }
 
+let wall = null; // 왼쪽 칠판의 달력
 const showCal = on => { const c = $('#dcal'); if (!c) return; c.hidden = !on; $('#dpick').setAttribute('aria-expanded', on); };
 document.addEventListener('click', e => { if ($('#dcal')?.hidden === false && !e.composedPath().some(x => x.id === 'dcal' || x.id === 'dpick')) showCal(false); });
 
@@ -23,6 +24,7 @@ export function mountDay(root) {
     <div id="strip" role="group" aria-label="날짜 고르기"></div><div id="untimed"></div><div id="tt"></div><div id="ttbtn"><button class="link" id="less">시간표 줄이기</button><button class="link" id="full"></button></div>`;
   // 날짜 제목을 누르면 달력이 펼쳐지고, 고른 날로 간다
   const cal = miniCal($('#dcal'), d => { showCal(false); go(d); $('#dpick').focus(); }, d => cal.draw(d));
+  wall = miniCal($('#wcal'), d => go(d), d => { go(d); }); wall.draw(S.calDay);
   $('#dpick').onclick = () => { const on = $('#dcal').hidden; if (on) { cal.reset(); cal.draw(S.calDay); } showCal(on); if (on) $('#dcal [aria-pressed=true]').focus({ preventScroll: true }); };
   root.onkeydown = e => { if (e.key === 'Escape' && !$('#dcal').hidden) { showCal(false); $('#dpick').focus(); } };
   $('#dprev').onclick = () => go(addDays(S.calDay, -7)); $('#dnext').onclick = () => go(addDays(S.calDay, 7)); $('#dnow').onclick = () => { go(today()); $('#dpick').focus(); };
@@ -50,6 +52,7 @@ export function lanes(xs) {
 export function drawDay() {
   const t = today(), d = S.calDay, sunday = addDays(d, -fromISO(d).getDay()), all = visible(''), on = all.filter(g => covers(g, d)).sort(byTime);
   $('#dname').innerHTML = esc(`${md(d)} ${weekday(d)}요일`).replace(/요일$/, '<span>요일</span>');
+  $('#wdate').innerHTML = `<b>${md(d)}</b> ${weekday(d)}요일`; if (wide()) wall?.draw(d);
   $('#strip').innerHTML = [0, 1, 2, 3, 4, 5, 6].map(i => { const x = addDays(sunday, i), n = all.filter(g => !g.done && covers(g, x)).length;
     return `<button data-day="${x}" class="${dayClass(x)} ${x === t ? 'now' : ''}" aria-pressed="${x === d}" tabindex="${x === d ? 0 : -1}" aria-label="${dateText(x)} 할 일 ${n}개${x === d ? '. 누르면 이 날짜에 입력' : ''}"><span>${weekday(x)}</span><b>${+x.slice(8)}</b><i class="${n ? 'has' : ''}"></i></button>`; }).join('');
   const own = on.filter(g => g.time && g.date === d), folded = S.fold && !S.full, rest = folded ? on : on.filter(g => !own.includes(g)), late = d === t ? all.filter(g => g.tracked && !g.done && g.date && g.date < t && !g.until).length : 0;
@@ -59,7 +62,7 @@ export function drawDay() {
   const now = new Date(), nowMin = now.getHours() * 60 + now.getMinutes();
   // 오늘은 지난 시간을 감춘다. 끝내지 않은 일이 있으면 그 시간부터 보인다. 완료 표시를 할 수 없는 일정은 지나면 끝난 것으로 본다. '완료한 일도 보기'를 켜면 모두 보인다
   const trim = d === t && !S.done, remain = every.filter(x => !trim || x.to > nowMin || (x.g.canDone && !x.g.done)), xs = folded ? [] : remain;
-  $('#untimed').innerHTML = !dayShown() ? '' : (rest.length ? list(rest, true) : '') + (rest.length || xs.length ? '' : `<p class="none">${on.length || S.groups.some(g => g.done && covers(g, d)) ? '남은 일이 없습니다.' : '이날은 비어 있습니다.'}</p>`);
+  $('#untimed').innerHTML = !dayShown() ? '' : wide() ? `<h3>${dateText(d)} 시간표</h3>${xs.length || S.full ? '' : '<p class="none">시간이 정해진 일이 없습니다.</p>'}` : (rest.length ? list(rest, true) : '') + (rest.length || xs.length ? '' : `<p class="none">${on.length || S.groups.some(g => g.done && covers(g, d)) ? '남은 일이 없습니다.' : '이날은 비어 있습니다.'}</p>`);
   const hs = [...xs.map(x => Math.floor(x.from / 60)), ...(S.full ? [trim ? now.getHours() : 8, ...(d === t ? [now.getHours()] : [])] : [])], he = [...xs.map(x => Math.ceil(x.to / 60)), ...(S.full ? [19, ...(d === t ? [now.getHours() + 1] : [])] : [])];
   const a = Math.min(...hs), z = Math.max(...he), y = m => ((m / 60 - a) * H).toFixed(3) + 'rem';
   // 평소에는 일이 있는 시간대만 보여 아래 목록이 멀어지지 않게 한다

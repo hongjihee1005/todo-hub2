@@ -3,6 +3,13 @@ export const $ = (s, r = document) => r.querySelector(s);
 export const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 
+// 넓은 화면(PC)에서는 왼쪽에 칠판, 오른쪽에 일곱 칸 주간판을 둔다. 글자를 크게 하면 그만큼 더 넓어야 한다
+export const wide = () => document.documentElement.classList.contains('wide');
+export function fitWide() {
+  const r = document.documentElement, on = innerWidth >= 69 * parseFloat(getComputedStyle(r).fontSize);
+  return on !== wide() && (r.classList.toggle('wide', on), true);
+}
+
 let timer;
 export function toast(msg, action) { // action: { label, run, ms }
   const t = $('#toast'); t.innerHTML = `<span>${esc(msg)}</span>${action ? `<button>${esc(action.label)}</button>` : ''}`;

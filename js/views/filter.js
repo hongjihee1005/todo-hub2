@@ -1,6 +1,6 @@
 // 담당·분류 펼침 메뉴. 고른 쪽이 할 일의 색 기준이 되고, 이름을 고르면 그것만 보인다. 주간·월간이 함께 쓴다
 import { S, persist, changed, names, people, allCats, allDepts, colorOf } from '../state.js';
-import { $, $$, esc } from '../ui.js';
+import { $, $$, esc, wide } from '../ui.js';
 
 const NAME = { owner: '담당', cat: '분류' }, LIST = { owner: people, cat: allCats };
 const pic = d => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
@@ -15,23 +15,26 @@ export function mountFilter(root) {
   open = '';
   root.innerHTML = `${Object.keys(NAME).map(k => `<button class="dd" data-by="${k}" aria-expanded="false" aria-controls="people">${PIC[k]}<em>${NAME[k]}</em></button>`).join('')}<div id="people" role="group" hidden></div>`;
   root.onclick = e => {
-    const by = e.target.closest('.dd')?.dataset.by; if (by) return show(open === by ? '' : by);
+    const by = e.target.closest('.dd')?.dataset.by; if (by && wide()) { if (by !== home(S.by)) { S.by = by; S.who = ''; persist('by', by); persist('who', ''); show(by); changed(); } return; }
+    if (by) return show(open === by ? '' : by);
     const b = e.target.closest('[data-who]'); if (!b) return;
-    S.by = b.dataset.kind || open; S.who = b.dataset.who; persist('by', S.by); persist('who', S.who); show(''); changed(); button(home(S.by)).focus();
+    S.by = b.dataset.kind || open; S.who = b.dataset.who; persist('by', S.by); persist('who', S.who); if (!wide()) show(''); changed(); if (!wide()) button(home(S.by)).focus();
   };
   root.onkeydown = e => {
     if (!open) return;
-    if (e.key === 'Escape') { const b = button(open); show(''); b.focus(); return; }
+    if (e.key === 'Escape') { if (wide()) return; const b = button(open); show(''); b.focus(); return; }
     const step = { ArrowDown: 1, ArrowUp: -1 }[e.key]; if (!step) return;
     const l = $$('#people button'), i = l.indexOf(document.activeElement); e.preventDefault(); l[i < 0 ? 0 : (i + step + l.length) % l.length].focus();
   };
-  root.onfocusout = e => { if (open && e.relatedTarget && !root.contains(e.relatedTarget)) show(''); };
+  root.onfocusout = e => { if (open && !wide() && e.relatedTarget && !root.contains(e.relatedTarget)) show(''); };
 }
-document.addEventListener('click', e => { if (open && !e.composedPath().includes($('#filter'))) show(''); });
+document.addEventListener('click', e => { if (open && !wide() && !e.composedPath().includes($('#filter'))) show(''); });
 
+// 넓은 화면에서는 목록을 늘 펼쳐 둔다
+export const settle = () => { if (!$('#people')) return; if (wide()) show(home(S.by)); else if (open && !$('#people').style.left) show(''); };
 function show(by) {
   open = by; const m = $('#people'); if (!m) return;
-  m.hidden = !by; drawFilter(); if (!by) return;
+  m.hidden = !by; drawFilter(); if (!by || wide()) return void m.removeAttribute('style');
   // 단추 바로 아래에 펼치되 화면 밖으로 나가지 않게
   const left = Math.min(button(by).getBoundingClientRect().left, document.documentElement.clientWidth - m.offsetWidth - 12);
   m.style.left = Math.max(12, left) - $('#filter').getBoundingClientRect().left + 'px'; m.scrollTop = 0;

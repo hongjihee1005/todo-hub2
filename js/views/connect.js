@@ -90,7 +90,7 @@ export function drawConnect() {
   $$('.pal', el).forEach(p => p.onclick = e => { const { name, color } = e.target.dataset; if (color) { setColor(name, color, p.dataset.by); changed(); $$(`.pal[data-by=${p.dataset.by}] .swb`).find(b => b.dataset.name === name && b.dataset.color === color)?.focus(); } });
   $('#logofile').onchange = async e => { const f = e.target.files[0]; if (!f) return; try { await saveLogo(f); toast('로고를 바꿨습니다.'); drawConnect(); } catch (x) { toast(x.message); e.target.value = ''; } };
   if ($('#logodel')) $('#logodel').onclick = () => { clearLogo(); drawConnect(); };
-  $('#size').onclick = e => { const v = e.target.dataset.v; if (v == null) return; store.set('size', v); document.documentElement.dataset.size = v; drawConnect(); };
+  $('#size').onclick = e => { const v = e.target.dataset.v; if (v == null) return; store.set('size', v); document.documentElement.dataset.size = v; dispatchEvent(new Event('textsize')); drawConnect(); };
   $('#share').onclick = async () => { const url = makeLink(); try { await navigator.clipboard.writeText(url); toast('설정 링크를 복사했습니다.'); } catch { openDialog(`${dlgHead('설정 링크')}<p>아래 링크를 길게 눌러 복사하세요.</p><textarea rows="6" readonly>${esc(url)}</textarea>`); } };
   if ($('#logout')) $('#logout').onclick = () => { G.logout(); location.reload(); };
 }
