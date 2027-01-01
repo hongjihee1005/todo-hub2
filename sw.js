@@ -1,5 +1,5 @@
 // 앱 화면 파일만 저장한다. 구글 데이터는 저장하지 않는다. 온라인이면 항상 새 파일을 먼저 받는다.
-const CACHE = 'todohub-v60';
+const CACHE = 'todohub-v61';
 const LIB = 'todohub-lib-1';
 const FILES = ['./', 'app.css', 'config.js', 'manifest.webmanifest', 'icons/board-192.png', 'icons/maker.webp', 'icons/ask-qr.png', 'js/auto.js', 'fonts/Pretendard-Regular.woff2', 'fonts/Pretendard-Bold.woff2', 'js/app.js', 'js/core.js', 'js/demo.js', 'js/google.js', 'js/logo.js', 'js/parse.js', 'js/plan.js', 'js/marks.js', 'js/site.js', 'js/info.js', 'js/repeat.js', 'js/views/share.js', 'js/views/timebox.js', 'js/times.js', 'js/alarm.js', 'js/views/depts.js', 'js/news.js', 'js/views/news.js', 'js/views/bulk.js', 'js/hwp.js', 'js/notice.js', 'js/read-file.js', 'js/views/importer.js', 'js/setup-link.js', 'js/state.js', 'js/store.js', 'js/ui.js', 'js/views/calendar.js', 'js/views/drag.js', 'js/views/connect.js', 'js/views/day.js', 'js/views/editor.js', 'js/views/filter.js', 'js/views/entry.js', 'js/views/minical.js', 'js/views/quick.js', 'js/views/rows.js', 'js/views/board.js'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES))); self.skipWaiting(); });
