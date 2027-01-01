@@ -8,8 +8,10 @@ export const dateText = iso => `${md(iso)} (${weekday(iso)})`;
 export const dayClass = iso => ['sun', '', '', '', '', '', 'sat'][fromISO(iso).getDay()];
 const ICON = { cal: 'M2 3.5h12V14H2zM2 6.5h12M5 1.5v3M11 1.5v3', sheet: 'M2 2h12v12H2zM2 6h12M2 10h12M7 2v12' };
 export const srcTag = id => { const s = sourceOf(id); return `<span class="src"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="${ICON[s.kind]}"/></svg>${esc(s.name)}</span>`; };
+// 찾기에서는 찾은 말을 분필로 칠한 듯 표시한다
+const hl = s => { const q = S.view === 'week' ? S.q.trim() : '', i = q ? s.toLowerCase().indexOf(q.toLowerCase()) : -1; return i < 0 ? esc(s) : `${esc(s.slice(0, i))}<mark>${esc(s.slice(i, i + q.length))}</mark>${esc(s.slice(i + q.length))}`; };
 // 색의 뜻을 글자로도 적는다. 분류로 볼 때는 분류와 담당을 함께
-const tag = g => esc([S.view !== 'team' && S.by === 'cat' && catOf(g), S.view !== 'team' && S.by === 'dept' && deptsOf(g).join(', '), owners(g).join(', ')].filter(Boolean).join(' / '));
+const tag = g => hl([S.view !== 'team' && S.by === 'cat' && catOf(g), S.view !== 'team' && S.by === 'dept' && deptsOf(g).join(', '), owners(g).join(', ')].filter(Boolean).join(' / '));
 export const clock = g => g.time ? span12(g.time, g.end) : g.timeText;
 
 // 언제인지. short: 날짜가 제목에 이미 있어 시간만 적으면 될 때. 늦은 일은 색뿐 아니라 글자로도 적는다
@@ -31,7 +33,7 @@ export const block = (g, pos, small, slim) => `<div class="blk tint ${g.done ? '
 export function row(g, short) {
   const [w, cls] = when(g, short), acts = actions(infoOf(g), g.title), notes = [g.until && `${dateText(g.until)}까지`, g.partial && '일부만 완료', !g.done && g.state, rollText(g)].filter(Boolean);
   return `<li class="item tint ${g.done ? 'done' : ''} ${acts ? 'has' : ''}" style="--c:${colorFor(g)}">${check(g)}
-    <button class="open" data-open="${esc(g.id)}" title="${esc(g.items.map(i => sourceOf(i.src).name).join(', '))}"><span class="t">${esc(g.title)}${notes.map(x => ` <small>${esc(x)}</small>`).join('')}${place(g)}${glyph(g)}</span><span class="o ${owners(g).length > 1 ? 'many' : ''}">${tag(g)}</span><span class="w ${cls}">${esc(w)}</span></button>${acts ? `<span class="acts">${acts}</span>` : ''}</li>`;
+    <button class="open" data-open="${esc(g.id)}" title="${esc(g.items.map(i => sourceOf(i.src).name).join(', '))}"><span class="t">${hl(g.title)}${notes.map(x => ` <small>${esc(x)}</small>`).join('')}${place(g)}${glyph(g)}</span><span class="o ${owners(g).length > 1 ? 'many' : ''}">${tag(g)}</span><span class="w ${cls}">${esc(w)}</span></button>${acts ? `<span class="acts">${acts}</span>` : ''}</li>`;
 }
 // 지난 일을 새로 쓸 때의 내용. 반년이 넘은 일은 올해 같은 주 같은 요일로, 아니면 날짜를 비운다. 회수표는 처음부터 다시 센다
 export function again(g) {

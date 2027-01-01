@@ -689,3 +689,17 @@ html:not(.wide) .fresh .head{display:none}html:not(.wide) .hello{margin-top:22px
 #filter[hidden]+.menu{margin-left:auto!important}
 .nowline{right:auto;width:5.6rem}
 @media (min-width:621px){.ev>.tint{white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-height:1.35}}
+
+/* ---------- 눌러야 나오는 창 ---------- */
+/* 복사 단추는 글이 길어도 늘 보인다 */
+.share .two-btn{position:sticky;bottom:0;z-index:2;background:var(--bg);margin:10px -4px calc(-28px - env(safe-area-inset-bottom));padding:12px 4px calc(18px + env(safe-area-inset-bottom));border-top:1px solid var(--line)}
+@media (max-width:620px){.share .two-btn{margin-bottom:calc(-24px - env(safe-area-inset-bottom))}.share textarea{min-height:15rem}.share .line .check{flex:1 0 100%}}
+@media (min-width:621px){dialog.wide:has(.bulk){width:min(760px,calc(100vw - 32px))}}
+#b-list .check{cursor:pointer}#b-list li:not(.no,.none):hover{background:var(--room)}#b-list li.no{background:var(--soft)}#b-list li.no .check{cursor:default}#b-list li.no b{color:var(--sub);font-weight:400}#b-list li.no input{opacity:.35}
+/* 눌러도 되는 글은 단추로 보이게 */
+#year,#far,#lateall,#b-all{min-height:40px;padding:0 14px;border-radius:10px;background:var(--sheet);box-shadow:inset 0 0 0 1px var(--line);color:var(--key);font-weight:600}:is(#year,#far,#lateall,#b-all):hover{opacity:1;box-shadow:inset 0 0 0 1.5px var(--key)}#year,#far{margin-top:14px}#b-all{margin-bottom:8px}
+/* 찾기 */
+mark{background:linear-gradient(transparent 12%,light-dark(#f0c3839e,#f0c38340) 12% 92%,transparent 92%);color:inherit;border-radius:3px}
+.wide .finding #board>.list{background:var(--sheet);border-radius:14px;padding:4px 20px;box-shadow:0 0 0 1px var(--line)}:is(#year,#far){justify-self:start;align-self:flex-start;width:fit-content}
+.wide .finding :is(#dprev,#dnext){display:none}
+dialog.side{height:fit-content}
