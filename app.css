@@ -362,3 +362,24 @@ dialog.small{width:min(27rem,calc(100vw - 32px));margin:auto;border-radius:16px}
 .fways{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.fways[hidden]{display:none}.fways .btn.up{flex:none;display:inline-flex;align-items:center;margin:0;min-height:2.5rem;padding:4px 12px;font-size:.9375rem;text-decoration:none;cursor:pointer;color:var(--ink)}.fways:has(#e-pick:focus-visible) label.up{outline:2px solid var(--focus);outline-offset:2px}.fways{position:relative}.fways small{flex:1 0 100%;color:var(--sub);font-size:.875rem;line-height:1.5}@media (max-width:620px){.fways{gap:5px}.fways .btn.up{padding:4px 9px;font-size:.875rem}}
 .fways{grid-column:2;min-width:0}
 .head h2{white-space:nowrap}.item .t small{display:inline-block;max-width:100%}
+/* ---------- 폰: 오른쪽 아래 + 와 아래에서 올라오는 입력창 ---------- */
+#fab,#qdim,#qdays{display:none}@media (min-width:621px){.h-month #qbox{display:none}}
+@media (max-width:620px){
+ #qbox:not([hidden]){display:contents}#qform:not(.open){display:none}.brand,.top:has(#qform.open) .brand{display:flex;font-size:1.0625rem;gap:8px;margin-right:auto}.h-week:has(#qform.open) .menu{display:flex}
+ #fab{display:grid;place-items:center;position:fixed;z-index:7;right:20px;bottom:calc(22px + env(safe-area-inset-bottom));width:60px;height:60px;border-radius:50%;background:var(--ink);color:var(--bg);box-shadow:0 6px 18px #0004;-webkit-tap-highlight-color:transparent}#fab svg{width:27px;height:27px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round}#fab:active{transform:scale(.95)}#qbox:has(#qform.open) #fab{display:none}
+ main:is(.m-week,.m-month){padding-bottom:calc(112px + env(safe-area-inset-bottom))}body:has(#fab) #toast{bottom:calc(94px + env(safe-area-inset-bottom))}body:has(#qbox[hidden]) #toast{bottom:calc(24px + env(safe-area-inset-bottom))}
+ #qbox:has(#qform.open) #qdim{display:block;position:fixed;inset:0;z-index:20;background:#0006;border-radius:0;touch-action:none}
+ #qform.open{position:fixed;z-index:21;inset:auto 0 var(--kb,0px);display:block;background:var(--bg);border-radius:20px 20px 0 0;padding:18px 20px calc(10px + env(safe-area-inset-bottom));max-height:calc(var(--vh,100dvh) - 20px);overflow-y:auto;overscroll-behavior:contain;animation:rise .18s ease-out}
+ @keyframes rise{from{transform:translateY(40px);opacity:0}}
+ #qform.open .qline{background:none;padding:0;gap:10px;outline:0;border-radius:0}#qform.open #quick:not([type=checkbox]){height:50px;min-width:0;background:var(--soft);border-radius:12px;padding:0 14px;font-size:1.0625rem}#qform.open #quick:focus{outline:2px solid var(--focus);outline-offset:-1px}#qform.open #quick::placeholder{font-size:1rem}#qform.open #qsave{display:block;flex:none;height:50px;padding:0 18px;border-radius:12px}#qform.open :is(#qfile,#qclose){display:none}
+ #qbox #qform.open .qopen{position:static;display:flex;flex-direction:column;align-items:stretch;gap:0;padding:12px 0 0;box-shadow:none;border-radius:0;background:none}
+ #qread .rt{order:0}#qread .ap{order:1}#qdays{order:2}#qcal{order:3}#qread .ws{order:4}.qside>.qx{order:5}#qto{order:6}
+ #qform.open:not(.cal) #qcal,#qform.open #qread [data-k=dept]{display:none}#qform.open #qcal{padding:4px 0 6px}#qread .ap:empty{display:none}
+ #qdays{display:flex;align-items:center;gap:0 6px;min-height:44px;margin-top:4px}#qdays small,#qform.open #qread .ws>small:first-child{flex:none;width:2.6rem;font-size:.875rem;color:var(--sub)}#qdays button{min-height:44px;padding:0 8px;color:var(--sub);font-size:1rem}#qdays button[aria-pressed=true]{color:var(--ink);font-weight:700;text-decoration:underline 2px;text-underline-offset:.26em;text-decoration-skip-ink:none}
+ #qform.open #qread .ws{min-height:44px;align-items:center;margin:0}#qform.open .qx.bar{border-top:1px solid var(--line);margin-top:6px;padding-top:6px}
+ .v-month #caladd{display:none!important}.v-month .hint{display:none}
+}
+@media (max-width:350px){.brand{font-size:0!important;gap:0!important}}
+@media (prefers-reduced-motion:reduce){#qform.open{animation:none!important}}
+/* 자리가 모자라면 앱 이름만 숨는다: 둘째 줄로 내려가 가려진다 */
+@media (max-width:620px){.top{flex-wrap:nowrap}.brand,.top:has(#qform.open) .brand{flex:1 1 2.4rem;min-width:1.8rem;height:2.4rem;flex-wrap:wrap;overflow:hidden;align-content:flex-start;line-height:2.4rem;gap:0 8px;margin-right:0}.brand #logo{margin-block:.3rem}}

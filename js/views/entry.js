@@ -8,7 +8,7 @@ import { dateText } from './rows.js';
 import { miniCal } from './minical.js';
 
 // cal을 주면 그 자리에 날짜를 고르는 작은 달력을 그린다
-export function makeEntry({ input, out, day, places, cal }) {
+export function makeEntry({ input, out, day, places, cal, onDraw }) {
   let half = null, who = null, cat = null, dept = null, date = ''; // 손으로 고른 값. 비우면 자동
   out.innerHTML = '<span class="rt" aria-live="polite"><span class="rd"></span><span class="pt"></span></span><span class="ap"></span><span class="ws" data-k="owner" role="group" aria-label="담당 고르기"></span><span class="ws cat" data-k="cat" role="group" aria-label="분류 고르기"></span><span class="ws dept" data-k="dept" role="group" aria-label="부서 고르기"></span>';
   const read = () => {
@@ -21,7 +21,7 @@ export function makeEntry({ input, out, day, places, cal }) {
   // 폰에서는 날짜를 누른 뒤 자판이 다시 올라와 가리지 않게 둔다
   const mini = cal && miniCal(cal, d => { setDate(d); if (matchMedia('(hover:hover)').matches) input.focus({ preventScroll: true }); }, setDate);
   const draw = () => {
-    const d = read(), pm = d.time >= '12:00'; mini?.draw(d.date);
+    const d = read(), pm = d.time >= '12:00'; mini?.draw(d.date); onDraw?.(d);
     $('.rd', out).textContent = [dateText(d.date), d.repeat && repeatText(d.date, d.repeat), d.time && span12(d.time, d.end), d.owner, d.cat, d.dept].filter(Boolean).join(', '); $('.pt', out).textContent = places().length ? `${places().join(', ')}에 저장` : '저장할 곳을 골라 주세요';
     $('.ap', out).innerHTML = d.guess ? `<span class="seg" role="group" aria-label="오전 오후">${[['am', '오전', !pm], ['pm', '오후', pm]].map(([k, n, on]) => `<button type="button" data-half="${k}" aria-pressed="${on}">${n}</button>`).join('')}</span><small>${half ? '' : '맞는지 골라 주세요'}</small>` : '';
     $('.cat', out).classList.toggle('plain', S.by !== 'cat'); $('.dept', out).classList.toggle('plain', S.by !== 'dept');
@@ -37,7 +37,7 @@ export function makeEntry({ input, out, day, places, cal }) {
       if (k !== 'dept') input.value = input.value.replace(k === 'cat' ? /(^|\s)#[^\s#]+/ : /(^|\s)@[^\s@]+/, '').trimStart();
     }
     else return;
-    draw(); input.focus({ preventScroll: true });
+    draw(); if (matchMedia('(min-width:621px)').matches) input.focus({ preventScroll: true });
   });
   input.addEventListener('input', () => { if (!input.value) half = null; draw(); });
   draw();

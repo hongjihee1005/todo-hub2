@@ -7,7 +7,7 @@ import { addDays } from './core.js';
 import { today, syncMarks, refreshSite, S, load, onChange, changed, restoreCache, persist } from './state.js';
 import { $, $$, esc, toast, openDialog, closeDialog } from './ui.js';
 import { receiveLink, acceptIncoming } from './setup-link.js';
-import { mountQuick, drawQuick } from './views/quick.js';
+import { mountQuick, drawQuick, quickToggle } from './views/quick.js';
 import { mountFilter, drawFilter, clearWho } from './views/filter.js';
 import { mountWeek, drawWeek } from './views/board.js';
 import { mountCalendar, drawCalendar, addHere } from './views/calendar.js';
@@ -36,7 +36,7 @@ function route() {
   if (S.view !== 'connect') persist('view', S.view); // 다음에 열 때 마지막 보기로
   if (S.view !== 'week') S.q = '';
   $$('[data-nav]').forEach(a => a.dataset.nav === S.view ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
-  $('#qbox').hidden = S.view !== 'week'; $('#filter').hidden = S.view === 'connect'; $('header').className = 'h-' + S.view; $('#view').className = 'v-' + S.view; $('main').className = 'in m-' + S.view;
+  $('#qbox').hidden = S.view === 'connect'; $('#filter').hidden = S.view === 'connect'; $('header').className = 'h-' + S.view; $('#view').className = 'v-' + S.view; $('main').className = 'in m-' + S.view;
   VIEWS[S.view][1]($('#view')); draw(); scrollTo(0, 0);
 }
 function draw() {
@@ -92,7 +92,7 @@ watchDrop();
 const actions = { refresh: load, news: openNews, close: closeDialog, login: () => G.login(), demo: startDemo, exitdemo: () => location.reload() };
 document.addEventListener('keydown', e => {
   if (e.ctrlKey || e.metaKey || e.altKey || e.isComposing || e.target.closest('input,textarea,select,dialog')) return;
-  if (e.key === 'n' || e.key === 'ㅜ') { e.preventDefault(); S.view === 'month' ? addHere() : $('#quick')?.focus(); } else if (e.key === '/' && $('#q')) { e.preventDefault(); if ($('#q').hidden) $('#find').click(); else $('#q').focus(); }
+  if (e.key === 'n' || e.key === 'ㅜ') { e.preventDefault(); S.view === 'month' && matchMedia('(min-width:621px)').matches ? addHere() : S.view !== 'connect' && quickToggle(); } else if (e.key === '/' && $('#q')) { e.preventDefault(); if ($('#q').hidden) $('#find').click(); else $('#q').focus(); }
 });
 document.addEventListener('click', e => {
   // PC에는 전화 앱이 없을 수 있으니 번호를 복사해 둔다

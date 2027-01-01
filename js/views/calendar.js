@@ -5,7 +5,7 @@ import { $, $$, esc } from '../ui.js';
 import { list, dayClass, dateText } from './rows.js';
 import { makeEntry } from './entry.js';
 import { openEditor } from './editor.js';
-import { drawQuick, submitEntry, chosen } from './quick.js';
+import { quickToggle, drawQuick, submitEntry, chosen } from './quick.js';
 
 let entry = null, adding = false;
 const roomy = () => matchMedia('(min-width:621px)').matches;
@@ -27,7 +27,7 @@ export function mountCalendar(root) {
   entry = makeEntry({ input: $('#cq'), out: $('#cread'), day: () => S.calDay, places: () => chosen().map(t => t.name) });
   $('#mprev').onclick = () => move(-1); $('#mnext').onclick = () => move(1);
   $('#mnow').onclick = () => { adding = false; S.calDay = today(); S.month = S.calDay.slice(0, 7); go(); $('#grid .now').focus({ preventScroll: true }); };
-  $('#grid').onclick = e => { const b = e.target.closest('[data-day]'); if (b && !roomy() && b.dataset.day === S.calDay) return $('#cq').focus(); if (b) pick(b.dataset.day, !(adding && roomy() && b.dataset.day === S.calDay)); }; // 같은 날짜를 한 번 더 누르면 입력창을 닫는다
+  $('#grid').onclick = e => { const b = e.target.closest('[data-day]'); if (b && !roomy() && b.dataset.day === S.calDay) return quickToggle(); if (b) pick(b.dataset.day, !(adding && roomy() && b.dataset.day === S.calDay)); }; // 같은 날짜를 한 번 더 누르면 입력창을 닫는다
   $('#grid').onkeydown = e => { const n = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 }[e.key]; if (n) { e.preventDefault(); pick(addDays(S.calDay, n), false); } };
   $('#cmore').onclick = () => openEditor({ draft: entry.read(), picked: chosen().map(x => x.id), onSaved: entry.clear });
   $('#caladd').onsubmit = e => { e.preventDefault(); submitEntry(entry, $('#caladd')); };
