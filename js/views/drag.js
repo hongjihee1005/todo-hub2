@@ -1,19 +1,20 @@
-// 월간: 할 일을 끌어 다른 날짜에 놓으면 날짜가 바뀐다. 마우스는 바로, 손가락은 길게 눌러서 끈다(그냥 밀면 화면이 움직인다)
+// 월간과 PC 주간판: 할 일을 끌어 다른 날짜에 놓으면 날짜가 바뀐다. 마우스는 바로, 손가락은 길게 눌러서 끈다(그냥 밀면 화면이 움직인다)
 import { S, others, sourceOf, covers, canMove, moveTo, same } from '../state.js';
 import { addDays, dayDiff } from '../core.js';
-import { $, $$, esc, toast, ask } from '../ui.js';
+import { $, $$, esc, toast, ask, wide } from '../ui.js';
 import { dateText } from './rows.js';
 
 const HOLD = 350, EDGE = 70;
 let d = null; // { g, from, el, x, y, on, ghost, to, hold, flip }
+const dayOf = c => c.dataset.day || c.dataset.d, CELL = '#grid [data-day], .plan section, #strip [data-day]';
 const at = (x, y, q) => document.elementsFromPoint(x, y).map(e => e.closest(q)).find(Boolean);
 
 function find(e) {
-  if (S.view !== 'month' || e.button || e.target.closest?.('input,label,dialog,#caladd')) return null;
-  const el = at(e.clientX, e.clientY, '#grid [data-ev], #picked .item'); if (!el) return null;
+  const week = S.view === 'week' && wide(); if (!(S.view === 'month' || week) || e.button || e.target.closest?.('input,label,dialog,#caladd')) return null;
+  const el = at(e.clientX, e.clientY, week ? '.plan .item' : '#grid [data-ev], #picked .item'); if (!el) return null;
   const g = S.groups.find(x => x.id === (el.dataset.ev || $('.open', el)?.dataset.open)); if (!g?.date) return null;
-  const cell = el.closest('[data-day]');
-  return { g, el, from: cell ? cell.dataset.day : covers(g, S.calDay) ? S.calDay : g.date };
+  const cell = el.closest('[data-day],.plan section');
+  return { g, el, from: cell ? dayOf(cell) : covers(g, S.calDay) ? S.calDay : g.date };
 }
 function begin() {
   if (!canMove(d.g)) { toast('이 일은 끌어서 옮길 수 없습니다. 완료했거나, 보기 전용이거나, 시트의 날짜 칸이 병합된 일입니다.'); return end(); }
@@ -23,9 +24,9 @@ function begin() {
   navigator.vibrate?.(15); hover();
 }
 function hover() {
-  const cell = at(d.x, d.y, '#grid [data-day]'), arrow = at(d.x, d.y, '#mprev, #mnext');
-  d.to = cell ? addDays(d.g.date, dayDiff(d.from, cell.dataset.day)) : null; d.cell = cell?.dataset.day;
-  $$('#grid .drop').forEach(x => x.classList.remove('drop')); cell?.classList.add('drop');
+  const cell = at(d.x, d.y, CELL), arrow = at(d.x, d.y, '#mprev, #mnext, #dprev, #dnext');
+  d.to = cell ? addDays(d.g.date, dayDiff(d.from, dayOf(cell))) : null; d.cell = cell && dayOf(cell);
+  $$('.drop').forEach(x => x.classList.remove('drop')); if (cell) $$(CELL).filter(c => dayOf(c) === d.cell).forEach(c => c.classList.add('drop'));
   $('span', d.ghost).textContent = cell ? `${dateText(d.cell)}${d.cell === d.from ? '' : '로 옮기기'}` : '날짜 위에 놓으세요';
   d.ghost.style.transform = `translate(${Math.max(4, Math.min(d.x + 12, innerWidth - d.ghost.offsetWidth - 4))}px,${Math.max(4, Math.min(d.y - d.ghost.offsetHeight - 10, innerHeight - d.ghost.offsetHeight - 4))}px)`;
   // 화살표 위에 잠깐 머물면 달이 넘어가 다른 달에도 놓을 수 있다
@@ -40,7 +41,7 @@ function scroll() {
 }
 function end() {
   if (!d) return; clearTimeout(d.hold); clearTimeout(d.flip); d.ghost?.remove(); document.body.classList.remove('dragging');
-  $$('#grid .drop').forEach(x => x.classList.remove('drop')); d = null;
+  $$('.drop').forEach(x => x.classList.remove('drop')); d = null;
 }
 async function drop({ g, to }) {
   // 함께 쓰는 시트의 날짜는 묻고 나서 바꾼다

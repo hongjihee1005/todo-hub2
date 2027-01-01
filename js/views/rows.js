@@ -48,6 +48,8 @@ export const hello = () => `<div class="hello"><h2>아직 할 일이 없습니�
 
 export async function tick(id, done, box) {
   const g = S.groups.find(x => x.id === id); if (!g) return; box.disabled = true;
+  // 분필로 긋는 모습을 잠깐 보인 뒤 저장한다
+  if (done && !matchMedia('(prefers-reduced-motion:reduce)').matches) { const li = box.closest('.item,.blk'), t = li?.querySelector('.t')?.firstChild; if (t?.nodeType === 3) { const c = document.createElement('span'); c.className = 'cut'; t.replaceWith(c); c.append(t); } li?.classList.add('doing'); await new Promise(r => setTimeout(r, 300)); }
   const errs = await setDone(g, done);
   if (errs.length) { box.disabled = false; box.checked = !done; } if (errs.length) return toast(errs.join(' / '));
   toast(done ? `‘${g.title}’ 완료${g.items.some(writesDone) ? ', 시트에도 표시했습니다' : ''}` : '완료 표시를 지웠습니다.', { label: '되돌리기', run: async () => {
