@@ -22,7 +22,7 @@ const page = w => `<span class="tile" aria-hidden="true">${w}</span>`, WEEK = pa
 const link = (k, pic) => `<a href="#${k}" data-nav="${k}" aria-label="${VIEWS[k][0]}" title="${VIEWS[k][0]}">${pic}</a>`;
 
 function shell() {
-  $('#app').innerHTML = `<header><div class="in top"><a class="brand" href="#week"><img id="logo" alt="">할일모아</a><div id="qbox"></div><div class="menu"><nav class="views" aria-label="보기">${link('week', WEEK)}${link('month', MONTH)}</nav><div id="filter"></div><span class="tools">${link('connect', GEAR)}<button data-act="refresh">${TURN}</button></span></div></div></header>
+  $('#app').innerHTML = `<header><div class="in top"><a class="brand" href="#week"><img id="logo" alt="">T할일모아</a><div id="qbox"></div><div class="menu"><nav class="views" aria-label="보기">${link('week', WEEK)}${link('month', MONTH)}</nav><div id="filter"></div><span class="tools">${link('connect', GEAR)}<button data-act="refresh">${TURN}</button></span></div></div></header>
     <main class="in"><div id="notes"></div><div id="view"></div></main>`;
   mountQuick($('#qbox')); mountFilter($('#filter')); onChange(draw); drawLogo(); route();
 }

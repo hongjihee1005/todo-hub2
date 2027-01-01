@@ -25,7 +25,7 @@ export function drawConnect() {
    <section><h2>내 이름</h2><p class="sub">담당 칸에 자동으로 들어가고, 담당 목록에서 맨 위에 나옵니다.</p><input id="myname" aria-label="내 이름" value="${esc(myName())}"></section>
    ${palette('owner', '담당자 색', '자동으로 서로 다른 색을 줍니다. 마음에 드는 색을 눌러 바꾸세요.', people())}
    ${palette('cat', '분류 색', '시트에 ‘분류’ 열이 있으면 그 값으로, 없으면 시트나 캘린더 이름으로 나눕니다.', allCats())}
-   <section><h2>로고</h2><p class="sub">‘할일모아’ 글자 옆에 나옵니다. 고른 이미지는 이 기기에만 저장됩니다.</p><div class="logos"><label class="btn" for="logofile">이미지 고르기</label><input type="file" id="logofile" accept="image/*">${hasLogo() ? '<button class="link" id="logodel">기본 로고로</button>' : ''}</div></section>
+   <section><h2>로고</h2><p class="sub">‘T할일모아’ 글자 옆에 나옵니다. 고른 이미지는 이 기기에만 저장됩니다.</p><div class="logos"><label class="btn" for="logofile">이미지 고르기</label><input type="file" id="logofile" accept="image/*">${hasLogo() ? '<button class="link" id="logodel">기본 로고로</button>' : ''}</div></section>
    <section><h2>글자 크기</h2><div class="seg" id="size" role="group" aria-label="글자 크기">${[['', '보통'], ['l', '크게'], ['xl', '아주 크게']].map(([k, n]) => `<button data-v="${k}" aria-pressed="${(store.get('size') || '') === k}">${n}</button>`).join('')}</div></section>
    <section><h2>동료나 다른 기기에 설정 보내기</h2><p class="sub">링크에는 시트 주소와 열 연결만 들어 있고 할 일 내용은 없습니다. 받는 사람도 그 시트를 공유받은 상태여야 합니다.</p>
      <button class="btn" id="share" ${S.sheets.length && !S.demo ? '' : 'disabled'}>설정 링크 복사</button>${S.demo ? '<p class="sub">예시 화면에서는 보낼 수 없습니다.</p>' : ''}</section>

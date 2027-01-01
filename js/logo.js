@@ -1,7 +1,7 @@
-// '할일모아' 글자 옆 로고. 설정에서 고른 이미지는 줄여서 이 기기에만 저장한다
+// 'T할일모아' 글자 옆 로고. 설정에서 고른 이미지는 줄여서 이 기기에만 저장한다
 import { store } from './store.js';
 import { $ } from './ui.js';
-const BASE = 'icons/icon-192.png';
+const BASE = 'icons/board-192.png';
 export const hasLogo = () => !!store.get('logo');
 export const drawLogo = () => { const i = $('#logo'); if (i) i.src = store.get('logo') || BASE; };
 export async function saveLogo(file) {
