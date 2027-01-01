@@ -1,6 +1,7 @@
 // 앱 상태, 불러오기, 저장. 화면 코드는 여기 함수를 부르고 onChange로 다시 그린다
 import * as C from './core.js';
 import { planLayout, planItems, planTabs } from './plan.js';
+import { readBook, bookItems } from './auto.js';
 import * as M from './marks.js';
 import { readSite, siteSources, siteItems, slim, joinSites, fresh, packSites, openSites } from './site.js';
 import * as G from './google.js';
@@ -132,11 +133,17 @@ function addNews(items, mute, range) {
   if (add.length) { S.news = [...add, ...S.news].slice(0, 50); persist('news', S.news); }
 }
 export const clearNews = () => { S.news = []; persist('news', []); changed(); };
+// 파일의 보이는 탭을 모두 읽어 모양을 알아낸다. 새로 생긴 탭도 다음에 읽을 때 저절로 들어온다
+export async function readAuto(ssId, info, id) {
+  const tabs = info.tabs.filter(t => !t.hidden).slice(0, 40); return readBook({ title: info.title, tabs }, await G.readTabs(ssId, tabs.map(t => t.name)), { id, today: today() });
+}
 async function loadBook(ssId, cfgs, fail) {
+  const every = cfgs;
   try {
-    const info = await G.sheetInfo(ssId), live = [];
+    const info = await G.sheetInfo(ssId), live = [], autos = cfgs.filter(c => c.auto); cfgs = cfgs.filter(c => !c.auto);
+    const read = autos.length ? await readAuto(ssId, info, autos[0].id) : null, auto = autos.slice(0, 1).flatMap(c => bookItems(read, c.auto, today()));
     for (const c of cfgs) { const t = info.tabs.find(t => t.gid === c.gid); if (t) live.push([c, t]); else fail(c.name, new Error('탭이 삭제되었습니다. 연결 화면에서 다시 연결해 주세요.')); }
-    if (!live.length) return [];
+    if (!live.length) return auto;
     const data = await G.readTabs(ssId, live.map(([, t]) => t.name)), plans = [];
     // 일반 표로 연결했어도 월별 계획표 모양이면 그렇게 읽는다
     const rest = live.map(([c, t], i) => [c, t, data[i]]).filter(([c, t, rows]) => {
@@ -146,8 +153,8 @@ async function loadBook(ssId, cfgs, fail) {
     // ‘부서’ 칸이 생기기 전에 연결한 시트: 제목 줄에 부서 열이 있으면 한 번 이어 준다
     for (const [c, , rows] of rest) if (!c.deptSeen && !G.headerChanged(rows, c)) { const at = C.guessCols(rows[c.headerRow - 1]).dept; if (at != null && c.cols.dept == null && !Object.values(c.cols).includes(at)) { c.cols = { ...c.cols, dept: at }; c.header = rows[c.headerRow - 1].map(String); } c.deptSeen = true; persist('sheets', S.sheets); }
     const items = (await Promise.all(plans.map(async c => { const ts = planTabs(info.tabs, c.gid), all = await G.readTabs(ssId, ts.map(t => t.name)); return ts.flatMap((t, i) => planItems(all[i], t.merges, c, t)); }))).flat();
-    return items.concat(rest.flatMap(([c, t, rows]) => G.headerChanged(rows, c) ? fail(c.name, new Error('열 구성이 바뀌었습니다. 연결 화면에서 열을 다시 연결해 주세요.')) : C.rowsToItems(rows, t.merges, c)));
-  } catch (e) { return cfgs.flatMap(c => fail(c.name, e)); }
+    return auto.concat(items, rest.flatMap(([c, t, rows]) => G.headerChanged(rows, c) ? fail(c.name, new Error('열 구성이 바뀌었습니다. 연결 화면에서 열을 다시 연결해 주세요.')) : C.rowsToItems(rows, t.merges, c)));
+  } catch (e) { return every.flatMap(c => fail(c.name, e)); }
 }
 export function restoreCache() { const c = store.get('cache'); if (c && store.get('email')) { S.items = c.items; S.cals = named(c.cals); settleSave(); S.at = c.at; S.span = c.span || null; S.groups = C.groupItems(S.items, marked); } }
 export function ensureRange(from, to) { if (from >= S.from && to <= S.to) return Promise.resolve(); if (from < S.from) S.from = from; if (to > S.to) S.to = to; return load(); }

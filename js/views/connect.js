@@ -1,7 +1,8 @@
 // 연결 화면: 시트, 캘린더, 내 이름, 설정 링크
 import * as C from '../core.js';
 import * as G from '../google.js';
-import { S, remindOn, targets, persist, load, changed, people, allCats, depts, colorOf, setColor, PALETTE, viewCals, writable, saveTarget, setSaveTo, makeTemplate, TEMPLATE, myName, setMyName, today } from '../state.js';
+import { KIND, wants } from '../auto.js';
+import { S, remindOn, targets, persist, load, changed, people, allCats, depts, colorOf, setColor, PALETTE, viewCals, writable, readAuto, saveTarget, setSaveTo, makeTemplate, TEMPLATE, myName, setMyName, today } from '../state.js';
 import { $, $$, esc, toast, openDialog, closeDialog, dlgHead } from '../ui.js';
 import { store } from '../store.js';
 import { deptList } from './depts.js';
@@ -16,6 +17,7 @@ const WHEN = { eve: '전날 오후 6시', m60: '1시간 전', m10: '10분 전' }
 // 설정은 다섯 묶음으로 접어 두고, 하나를 누르면 다른 것은 접힌다
 const mainCal = () => S.cals.find(c => c.primary)?.id || 'primary';
 const opened = new Set();
+let sure = {}; // 해제하려고 한 번 누른 시트. 그사이 화면이 다시 그려져도 기억한다
 export const openGroup = k => { opened.clear(); opened.add(k); };
 const grp = (k, title, now, html) => `<details class="grp" data-g="${k}" ${opened.has(k) || (k === 'link' && !S.sheets.length) ? 'open' : ''}><summary><b>${title}</b><span>${esc(now)}</span></summary><div>${html}</div></details>`;
 let tone = ''; // 색 목록을 펼쳐 둔 이름
@@ -29,10 +31,10 @@ export function drawConnect() {
      <div class="saveto" role="radiogroup" aria-label="저장할 곳">${targets().map(t => `<label class="check"><input type="radio" name="saveto" value="${esc(t.id)}" ${t.on ? 'checked' : ''}><span>${esc(t.name)}<small>${t.kind === 'cal' ? '구글 캘린더' : t.cfg.mine ? '구글 시트, 내 문서' : '구글 시트'}</small></span></label>`).join('') || '<p class="none">로그인하면 고를 수 있습니다.</p>'}</div></section>
      <section><h2>예시 틀로 구글 시트 만들기</h2>${S.sheets.filter(s => s.name === TEMPLATE.title).slice(-1).map(s => `<p class="sub">만들어 연결했습니다. 맨 윗줄의 제목만 그대로 두면 시트에서 직접 적어도 앱에 나옵니다.</p><a class="btn" href="https://docs.google.com/spreadsheets/d/${esc(s.ssId)}/edit#gid=${s.gid}" target="_blank" rel="noopener noreferrer">시트 열기</a>`).join('') || `<p class="sub">내 드라이브에 아래 모양의 시트를 만들어 연결하고, 저장할 곳으로 정합니다.</p>
      <div class="tpl"><table><tr>${TEMPLATE.head.map(h => `<th>${h}</th>`).join('')}</tr><tr>${TEMPLATE.sample('1월 4일').map(v => `<td>${v}</td>`).join('')}</tr></table></div><button class="btn" id="mktpl">이 틀로 만들기</button>`}<p class="msg bad" role="alert"></p></section>`)}
-   ${grp('link', '연결', `시트 ${S.sheets.length}, 캘린더 ${viewCals().length}`, `<section><h2>스프레드시트</h2><p class="sub">연결한 시트의 할 일을 모아서 보여 줍니다. ‘내 문서’를 켜면 체크할 때 그 시트에도 완료로 적고, 끄면 앱에서만 없앱니다.</p>
-     <ul class="conn">${S.sheets.map(s => `<li><div><b>${srcTag(s.id)}</b><small>${s.plan ? '월별 계획표, 보기 전용' : C.FIELDS.filter(f => s.cols[f] != null).map(f => `${ROLE[f]} ${C.colLetter(s.cols[f])}열`).join(', ')}</small></div>
-       ${s.plan ? '' : `${s.cols.status != null ? `<label class="check"><input type="checkbox" data-mine="${esc(s.id)}" ${s.mine ? 'checked' : ''}><span>내 문서</span></label>` : ''}`}<button class="btn" data-edit="${esc(s.id)}">열 연결</button><button class="btn del" data-del="${esc(s.id)}">연결 해제</button></li>`).join('') || '<li><p class="none">아직 연결한 시트가 없습니다.</p></li>'}</ul>
-     <form id="addsheet" autocomplete="off"><label for="ssurl">시트 추가</label><div class="line"><input id="ssurl" placeholder="연결할 탭을 연 뒤 주소창의 주소를 붙여 넣으세요"><button class="btn main">연결</button></div><p class="msg bad" role="alert"></p></form></section>
+   ${grp('link', '연결', `시트 ${S.sheets.length}, 캘린더 ${viewCals().length}`, `<section><h2>스프레드시트</h2><p class="sub">학교에서 함께 쓰는 시트의 주소를 넣으면 모든 탭을 읽고 표 모양을 알아내 할 일을 모읍니다. ‘내 문서’를 켜면 체크할 때 그 시트에도 완료로 적고, 끄면 앱에서만 없앱니다.</p>
+     <ul class="conn">${S.sheets.map(s => `<li><div><b>${srcTag(s.id)}</b><small>${s.auto ? '자동으로 읽음, 보기 전용' : s.plan ? '월별 계획표, 보기 전용' : C.FIELDS.filter(f => s.cols[f] != null).map(f => `${ROLE[f]} ${C.colLetter(s.cols[f])}열`).join(', ')}</small></div>
+       ${s.plan ? '' : `${s.cols.status != null ? `<label class="check"><input type="checkbox" data-mine="${esc(s.id)}" ${s.mine ? 'checked' : ''}><span>내 문서</span></label>` : ''}`}<button class="btn" data-edit="${esc(s.id)}">${s.auto ? '읽는 탭' : '열 연결'}</button><button class="btn del" data-del="${esc(s.id)}">${sure.id === s.id && Date.now() - sure.at < 8000 ? '한 번 더 누르면 해제' : '연결 해제'}</button></li>`).join('') || '<li><p class="none">아직 연결한 시트가 없습니다.</p></li>'}</ul>
+     <form id="addsheet" autocomplete="off"><label for="ssurl">시트 추가</label><div class="line"><input id="ssurl" placeholder="구글 시트 주소 붙여 넣기"><button class="btn main">연결</button></div><p class="msg bad" role="alert"></p></form></section>
    <section><h2>캘린더</h2><ul class="conn cals">${S.cals.map(c => `<li><div><b>${srcTag('cal:' + c.id)}</b>${writable(c) ? '' : '<small>보기 전용</small>'}</div>
      <label class="check"><input type="checkbox" data-view="${esc(c.id)}" ${viewCals().includes(c) ? 'checked' : ''}><span>보기</span></label></li>`).join('') || '<li><p class="none">로그인하면 캘린더 목록이 나옵니다.</p></li>'}</ul></section>
    <section><h2>초등교사 홍지희 사이트</h2><p class="sub">늘 자동으로 연결되어 있습니다. 사이트의 업무 화면이 읽어 둔 일정을 PC와 폰에서 똑같이 보여 줍니다. 보기 전용이며, 업무 화면을 열 때마다 새 일정이 들어옵니다.</p><ul class="conn" id="sites">${S.site.map(s => `<li><div><b>${srcTag(s.id)}</b><small>${s.items.length}개${s.at ? `, ${new Date(s.at).toLocaleString('ko-KR', { month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit' })}에 읽음` : ''}</small></div></li>`).join('') || `<li><p class="none">${S.demo ? '예시에서는 나오지 않습니다.' : '아직 읽어 둔 일정이 없습니다. 아래 사이트에서 업무 화면을 한 번 열어 주세요.'}</p></li>`}</ul><a class="btn" href="https://hongjihee1005.github.io/" target="_blank" rel="noopener">사이트 열기</a></section>
@@ -50,7 +52,8 @@ export function drawConnect() {
    ${grp('more', '기기와 기록', S.trash.length ? `최근 지운 일 ${S.trash.length}` : '', `<section><h2>동료나 다른 기기에 설정 보내기</h2><p class="sub">링크에는 시트 주소와 열 연결만 들어 있고 할 일 내용은 없습니다. 받는 사람도 그 시트를 공유받은 상태여야 합니다.</p>
      <button class="btn" id="share" ${S.sheets.length && !S.demo ? '' : 'disabled'}>설정 링크 복사</button>${S.demo ? '<p class="sub">예시 화면에서는 보낼 수 없습니다.</p>' : ''}</section>
    ${S.trash.length ? `<section id="trash"><h2>최근 지운 일</h2><p class="sub">이 기기에서 지운 일 ${S.trash.length}개입니다. 20개까지 남습니다. ‘다시 쓰기’를 누르면 내용이 채워진 입력 창이 열립니다.</p><ul class="conn">${S.trash.map((x, i) => `<li><div><b>${esc(x.title)}</b><small>${[x.date && `${x.date.replace(/-/g, '. ')}.`, x.where.join(', ')].filter(Boolean).map(esc).join(', ')}</small></div><button class="btn" data-back="${i}">다시 쓰기</button></li>`).join('')}</ul><button class="link" id="trashno">목록 비우기</button></section>` : ''}
-   ${S.demo ? '' : '<section><button class="btn" id="logout">로그아웃</button></section>'}`)}`;
+   ${S.demo ? '' : '<section><button class="btn" id="logout">로그아웃</button></section>'}`)}
+   <p class="maker"><img src="icons/maker.webp" width="72" height="72" alt="">만든사람: 초등교사 홍지희</p>`;
   $$('.grp', el).forEach(d => { d.ontoggle = e => { if (e.target === d) d.open ? opened.add(d.dataset.g) : opened.delete(d.dataset.g); }; $('summary', d).onclick = () => { if (!d.open) $$('.grp[open]', el).forEach(x => { x.open = false; }); }; });
   deptList($('#deptbox'), { bulk: true });
   $$('[data-back]').forEach(b => { b.onclick = () => { const { where, at, ...draft } = S.trash[b.dataset.back]; openEditor({ draft, picked: targets().filter(t => t.on).map(t => t.id) }); }; });
@@ -70,15 +73,16 @@ export function drawConnect() {
   $$('[name=saveto]', el).forEach(x => x.onchange = () => { setSaveTo(x.value); toast(`이제 새 할 일을 ‘${saveTarget().name}’에 저장합니다.`); });
   if ($('#mktpl')) $('#mktpl').onclick = async e => { const b = e.target, m = $('.msg', b.parentElement); m.textContent = ''; b.disabled = true; b.textContent = '만드는 중'; try { const c = await makeTemplate(); drawConnect(); toast(`‘${c.name}’ 시트를 만들었습니다. 이제 새 할 일을 여기에 저장합니다.`); } catch (x) { m.textContent = x.message; b.disabled = false; b.textContent = '이 틀로 만들기'; } };
   $$('[data-mine]', el).forEach(x => x.onchange = () => { S.sheets.find(s => s.id === x.dataset.mine).mine = x.checked; persist('sheets', S.sheets); toast(x.checked ? '이제 체크하면 이 시트에도 완료로 적습니다.' : '이제 체크해도 이 시트는 바꾸지 않습니다.'); });
-  $$('[data-edit]', el).forEach(x => x.onclick = () => { const c = S.sheets.find(s => s.id === x.dataset.edit); mapping(c.ssId, c.gid, c).catch(e => toast(e.message)); });
+  $$('[data-edit]', el).forEach(x => x.onclick = () => { const c = S.sheets.find(s => s.id === x.dataset.edit); (c.auto ? autoDialog(c.ssId, c.gid, c) : mapping(c.ssId, c.gid, c)).catch(e => toast(e.message)); });
   $$('[data-del]', el).forEach(x => x.onclick = () => {
-    if (!x.dataset.sure) { x.dataset.sure = 1; x.textContent = '한 번 더 누르면 해제'; return; }
+    if (sure.id !== x.dataset.del || Date.now() - sure.at > 8000) { sure = { id: x.dataset.del, at: Date.now() }; x.textContent = '한 번 더 누르면 해제'; return; }
+    sure = {};
     S.sheets = S.sheets.filter(s => s.id !== x.dataset.del); persist('sheets', S.sheets); load();
   });
   $('#addsheet').onsubmit = async e => {
     e.preventDefault(); const p = C.parseSheetUrl($('#ssurl').value), m = $('.msg', e.target), b = $('.main', e.target);
     if (!p) return void (m.textContent = '구글 스프레드시트 주소가 아닙니다. docs.google.com/spreadsheets로 시작하는지 확인해 주세요.');
-    m.textContent = ''; b.disabled = true; try { await mapping(p.ssId, p.gid); } catch (x) { m.textContent = x.message; } b.disabled = false;
+    m.textContent = ''; b.disabled = true; b.textContent = '읽는 중'; try { await autoDialog(p.ssId, p.gid); } catch (x) { m.textContent = x.message; } b.disabled = false; b.textContent = '연결';
   };
   $$('.pal details', el).forEach(d => d.ontoggle = () => { const k = $('summary', d).dataset.tone; if (d.open) tone = k; else if (tone === k) tone = ''; });
   $$('.pal', el).forEach(p => p.onclick = e => { const { name, color } = e.target.dataset; if (color) { setColor(name, color, p.dataset.by); changed(); $$(`.pal[data-by=${p.dataset.by}] .swb`).find(b => b.dataset.name === name && b.dataset.color === color)?.focus(); } });
@@ -89,11 +93,34 @@ export function drawConnect() {
   if ($('#logout')) $('#logout').onclick = () => { G.logout(); location.reload(); };
 }
 
-// 표를 보면서 열마다 역할을 고른다
-async function mapping(ssId, gid, old, plain) {
+// 주소만 받아 모든 탭을 읽고, 알아낸 결과를 보여 준 뒤 연결한다
+async function autoDialog(ssId, gid, old) {
+  const same = !old && S.sheets.find(s => s.ssId === ssId && s.auto); if (same) old = same;
+  const info = await G.sheetInfo(ssId), tabs = await readAuto(ssId, info, 'x'), auto = structuredClone(old?.auto || { on: [], off: [] }), now = today();
+  if (!tabs.some(t => t.items.length)) { toast('날짜가 적힌 할 일을 찾지 못했습니다. 열을 직접 골라 주세요.'); return mapping(ssId, gid, null, true); }
+  const near = t => { const xs = [...t.items].sort((a, b) => a.date.localeCompare(b.date)), at = xs.findIndex(i => (i.until || i.date) >= now); return xs.slice(Math.max(0, at < 0 ? xs.length - 3 : at)).slice(0, 3); };
+  const day = i => `${(i.until || i.date) < C.addDays(now, -60) ? i.date.slice(0, 4) + '. ' : ''}${+i.date.slice(5, 7)}/${+i.date.slice(8)}(${C.weekday(i.date)})${i.until ? `~${+i.until.slice(5, 7)}/${+i.until.slice(8)}` : ''}`, good = tabs.filter(t => t.items.length), none = tabs.filter(t => !t.items.length);
+  const el = openDialog(`${dlgHead('시트 자동으로 읽기')}<form autocomplete="off"><p class="found" role="status"></p><p class="sub">오늘과 가까운 일을 몇 개씩 보여 드립니다. 날짜와 내용이 맞는지 확인해 주세요. 시트는 바꾸지 않습니다.</p>
+    <ul class="autot">${good.map(t => `<li><label class="check"><input type="checkbox" data-tab="${t.gid}" ${wants(t, auto, now) ? 'checked' : ''}><span><b>${esc(t.name)}</b><small>${KIND[t.kind]}, ${t.items.length}개${t.left ? `. 날짜가 없는 ${t.left}개는 뺐습니다` : ''}${t.items.every(i => (i.until || i.date) < C.addDays(now, -60)) ? '. 지난 자료' : ''}</small></span></label><ul class="psee">${near(t).map(i => `<li><span>${day(i)}</span><div>${esc([i.time && C.span12(i.time, i.end), i.title].filter(Boolean).join(' '))}${i.owner || i.dept ? `<small>${esc([i.owner, i.dept].filter(Boolean).join(', '))}</small>` : ''}</div></li>`).join('')}</ul></li>`).join('')}</ul>
+    ${none.length ? `<p class="sub">읽지 않은 탭: ${esc(none.map(t => t.name).join(', '))}. 날짜가 적힌 할 일이 없습니다.</p>` : ''}
+    <label>앱에서 부를 이름<input id="m-name" value="${esc(old?.name || info.title)}"></label><p class="msg bad" role="alert"></p><button class="btn main wide">${old?.auto ? '저장' : '연결'}</button><button type="button" class="link" id="byhand">열을 직접 골라 연결하기</button><p class="sub">내 시트라서 앱에서 고치거나 새 할 일을 저장하려면 열을 직접 골라 주세요.</p></form>`, 'wide');
+  const on = () => good.filter(t => wants(t, auto, now)), draw = () => { const xs = on(); $('.found', el).textContent = `탭 ${xs.length}개에서 할 일 ${xs.reduce((n, t) => n + t.items.length, 0)}개를 읽었습니다.`; };
+  draw();
+  $('.autot', el).onchange = e => { const g = +e.target.dataset.tab, put = e.target.checked ? 'on' : 'off'; for (const k of ['on', 'off']) auto[k] = auto[k].filter(x => x !== g); auto[put].push(g); draw(); };
+  $('#byhand').onclick = () => mapping(ssId, gid, old?.auto ? null : old, false, old?.auto ? old.id : '').catch(e => toast(e.message));
+  $('form', el).onsubmit = e => {
+    e.preventDefault(); if (!on().length) return void ($('.msg', el).textContent = '가져올 탭을 하나 이상 골라 주세요.');
+    const cfg = { ssId, gid: info.tabs[0].gid, headerRow: 1, startYM: C.defaultStartYM(now), cols: { title: 0 }, on: false, doneVal: '완료', openVal: '', plan: {}, auto, name: $('#m-name').value.trim() || info.title, id: old?.id || 's' + crypto.randomUUID().slice(0, 8) };
+    S.sheets = old ? S.sheets.map(s => s.id === old.id ? cfg : s) : [...S.sheets, cfg];
+    persist('sheets', S.sheets); toast(`‘${cfg.name}’을(를) 연결했습니다.`); closeDialog(); load();
+  };
+}
+
+// 표를 보면서 열마다 역할을 고른다. swap: 자동으로 읽던 연결을 바꿀 때 그 번호
+async function mapping(ssId, gid, old, plain, swap = '') {
   const info = await G.sheetInfo(ssId);
   let tab = info.tabs.find(t => t.gid === gid) || info.tabs[0], [rows] = await G.readTabs(ssId, [tab.name]);
-  if (!plain && old?.plan !== false && planLayout(rows, tab.name)) return planDialog(ssId, info, tab, old);
+  if (!plain && old?.plan !== false && planLayout(rows, tab.name)) return planDialog(ssId, info, tab, old, swap);
   let m = old && !old.plan && tab.gid === old.gid ? structuredClone(old) : { ...C.guessMapping(rows), name: old?.name || info.title };
   const guess = () => Object.assign(m, C.guessStatus(rows, m.headerRow, m.cols.status));
   if (m.doneVal == null) guess(); m.startYM ||= C.defaultStartYM(today());
@@ -109,7 +136,8 @@ async function mapping(ssId, gid, old, plain) {
       <tbody>${rows.slice(from, from + 5).map((r, n) => `<tr class="${n ? '' : 'h'}">${idx.map(c => `<td class="${roleOf(c) ? 'used' : ''}">${esc(cell(r[c], c))}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
       <p class="found" role="status">${m.cols.title == null ? '‘할 일’ 열을 골라 주세요.' : `할 일 ${found.length}개, 날짜를 읽은 일 ${found.filter(i => i.date).length}개, 완료 ${found.filter(i => i.done).length}개`}</p>
       <div class="three">${m.cols.status != null ? `<label>완료로 볼 값<input id="m-doneVal" value="${esc(m.doneVal)}"></label><label>새 할 일에 적을 값<input id="m-openVal" value="${esc(m.openVal)}" placeholder="비워 둠"></label>` : ''}<label>연도 없는 날짜의 시작 달<input type="month" id="m-startYM" required value="${m.startYM}"></label></div>
-      <p class="sub">연도 없이 적힌 날짜는 시작 달부터 1년 안의 날짜로 봅니다.${m.cols.status != null ? ' 체크박스 열이면 완료 값을 TRUE와 FALSE로 두세요.' : ''}</p><p class="msg bad" role="alert"></p><button class="btn main wide">연결 저장</button></form>`, 'wide');
+      <p class="sub">연도 없이 적힌 날짜는 시작 달부터 1년 안의 날짜로 봅니다.${m.cols.status != null ? ' 체크박스 열이면 완료 값을 TRUE와 FALSE로 두세요.' : ''}</p><p class="msg bad" role="alert"></p><button class="btn main wide">연결 저장</button>${old ? '<button type="button" class="link" id="byauto">자동으로 읽기로 바꾸기</button>' : ''}</form>`, 'wide');
+    if ($('#byauto')) $('#byauto').onclick = () => autoDialog(ssId, gid, old).catch(e => toast(e.message));
     $('.scroll', el).scrollLeft = keep;
     $('form', el).onchange = async e => {
       const { id, value } = e.target, col = e.target.dataset.col;
@@ -123,7 +151,7 @@ async function mapping(ssId, gid, old, plain) {
       e.preventDefault(); if (m.cols.title == null) return void ($('.msg', el).textContent = '‘할 일’ 열은 꼭 골라야 합니다.');
       if (m.cols.status != null && !m.doneVal) return void ($('.msg', el).textContent = '완료로 볼 값을 넣어 주세요.');
       const cfg = { on: false, ...m, deptSeen: true, ...(planLayout(rows, tab.name) ? { plan: false } : {}), name: $('#m-name').value.trim() || info.title, id: old?.id || 's' + crypto.randomUUID().slice(0, 8), ssId, gid: tab.gid, header: (rows[m.headerRow - 1] || []).map(String) };
-      S.sheets = old ? S.sheets.map(s => s.id === old.id ? cfg : s) : [...S.sheets, cfg];
+      if (swap) cfg.id = swap; S.sheets = old || swap ? S.sheets.map(s => s.id === cfg.id ? cfg : s) : [...S.sheets, cfg];
       persist('sheets', S.sheets); toast(`‘${cfg.name}’을(를) 연결했습니다.`); closeDialog(); load();
     };
   };
@@ -131,7 +159,7 @@ async function mapping(ssId, gid, old, plain) {
 }
 
 // 월별 계획표: 어느 열을 가져올지만 고른다
-async function planDialog(ssId, info, tab, old) {
+async function planDialog(ssId, info, tab, old, swap = '') {
   const tabs = planTabs(info.tabs, tab.gid), data = await G.readTabs(ssId, tabs.map(t => t.name)), lay = tabs.map((t, i) => planLayout(data[i], t.name)), here = planLayout(data[tabs.indexOf(tab)], tab.name);
   const names = new Map(); lay.filter(Boolean).forEach(p => p.cols.forEach(c => { if (!names.has(c.name)) names.set(c.name, old?.plan?.skip ? !old.plan.skip.includes(c.name) : c.on); }));
   const base = { ssId, gid: tab.gid, headerRow: here.headerRow, startYM: old?.startYM || C.defaultStartYM(today()), cols: { title: here.cols[0].i }, on: false, doneVal: '완료', openVal: '' }, plan = () => ({ skip: [...names].filter(([, on]) => !on).map(([n]) => n) });
@@ -146,11 +174,11 @@ async function planDialog(ssId, info, tab, old) {
   };
   draw();
   $('form', el).onchange = e => { const n = e.target.dataset.pc; if (n != null) { names.set(n, e.target.checked); draw(); } };
-  $('#plain').onclick = () => mapping(ssId, tab.gid, old, true).catch(e => toast(e.message));
+  $('#plain').onclick = () => mapping(ssId, tab.gid, old, true, swap).catch(e => toast(e.message));
   $('form', el).onsubmit = e => {
     e.preventDefault(); if (!draw()) return void ($('.msg', el).textContent = '가져올 열을 하나 이상 골라 주세요.');
     const cfg = { ...base, plan: plan(), name: $('#m-name').value.trim() || info.title, id: old?.id || 's' + crypto.randomUUID().slice(0, 8) };
-    S.sheets = old ? S.sheets.map(s => s.id === old.id ? cfg : s) : [...S.sheets, cfg];
+    if (swap) cfg.id = swap; S.sheets = old || swap ? S.sheets.map(s => s.id === cfg.id ? cfg : s) : [...S.sheets, cfg];
     persist('sheets', S.sheets); toast(`‘${cfg.name}’을(를) 연결했습니다.`); closeDialog(); load();
   };
 }

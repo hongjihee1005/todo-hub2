@@ -193,8 +193,8 @@ export const { read: readSites, write: writeSites } = noteBox('todohubsite', 'to
 
 /* ---------- 시트 ---------- */
 export async function sheetInfo(ssId) {
-  const d = await call('GET', `${SHEETS}/${ssId}` + qs({ fields: 'properties.title,sheets(properties(sheetId,title,sheetType,gridProperties(rowCount,columnCount)),merges)' }));
-  return { title: d.properties.title, tabs: d.sheets.filter(s => (s.properties.sheetType || 'GRID') === 'GRID').map(s => ({ gid: s.properties.sheetId, name: s.properties.title, rowCount: s.properties.gridProperties.rowCount,
+  const d = await call('GET', `${SHEETS}/${ssId}` + qs({ fields: 'properties.title,sheets(properties(sheetId,title,sheetType,hidden,gridProperties(rowCount,columnCount)),merges)' }));
+  return { title: d.properties.title, tabs: d.sheets.filter(s => (s.properties.sheetType || 'GRID') === 'GRID').map(s => ({ gid: s.properties.sheetId, name: s.properties.title, hidden: !!s.properties.hidden, rowCount: s.properties.gridProperties.rowCount,
     merges: (s.merges || []).map(m => ({ startRowIndex: 0, startColumnIndex: 0, ...m })) })) };
 }
 // 예시 틀로 새 시트를 만든다. rows[0]은 제목 줄, 숫자는 날짜나 시간

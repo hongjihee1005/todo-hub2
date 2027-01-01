@@ -3,7 +3,7 @@ import { parseDate, addDays, weekday, guessCols } from './core.js';
 
 const clean = v => String(v ?? '').replace(/\s/g, '');
 const dayOf = v => { const m = clean(v).match(/^(\d{1,2})일?$/); return m && +m[1] >= 1 && +m[1] <= 31 ? +m[1] : 0; };
-const monthIn = s => { const m = String(s ?? '').match(/(?:^|\D)(1[0-2]|0?[1-9])\s*월/); return m ? +m[1] : 0; };
+export const monthIn = s => { const m = String(s ?? '').match(/(?:^|\D)(1[0-2]|0?[1-9])\s*월/); return m ? +m[1] : 0; };
 export const isMonthTab = name => /^\s*(1[0-2]|0?[1-9])\s*월\s*$/.test(name);
 
 // 월별 계획표이면 { headerRow, day, wd, cols: [{ i, name, on }], month }, 아니면 null

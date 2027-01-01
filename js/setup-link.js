@@ -8,6 +8,7 @@ function check(c) { // 링크로 받은 값은 형식을 확인하고 아는 항
   const int = n => Number.isInteger(n) && n >= 0;
   if (!/^[\w-]{20,}$/.test(c.ssId) || !int(c.gid) || !int(c.headerRow) || !int(c.cols?.title) || !/^\d{4}-\d\d$/.test(c.startYM) || !/^\w{1,20}$/.test(c.id)) throw new Error('형식 오류');
   return { id: c.id, name: String(c.name), ssId: c.ssId, gid: c.gid, headerRow: c.headerRow, header: Array.isArray(c.header) ? c.header.map(String) : undefined, startYM: c.startYM, on: !!c.on && !c.plan,
+    ...(c.auto ? { auto: { on: [], off: [], ...Object.fromEntries(['on', 'off'].map(k => [k, (Array.isArray(c.auto[k]) ? c.auto[k] : []).filter(int)])) } } : {}),
     ...(c.plan ? { plan: Array.isArray(c.plan.skip) ? { skip: c.plan.skip.map(String) } : {} } : c.plan === false ? { plan: false } : {}),
     doneVal: String(c.doneVal ?? '완료'), openVal: String(c.openVal ?? ''), cols: Object.fromEntries(FIELDS.filter(f => int(c.cols[f])).map(f => [f, c.cols[f]])) };
 }
