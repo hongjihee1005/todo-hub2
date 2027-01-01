@@ -68,7 +68,7 @@ export function drawDay() {
   // 마지막 칸은 일이 끝나는 곳까지만 그려, 아래 버튼과의 사이가 비지 않게 한다
   const nowIn = d === t && nowMin >= a * 60 && nowMin <= z * 60, end = Math.max(...xs.map(x => x.to), nowIn ? nowMin : 0), last = Math.min(H, Math.max(1.5, (end / 60 - z + 1) * H));
   $('#tt').innerHTML = !hs.length ? '' : Array.from({ length: z - a }, (_, i) => `<div class="hr" style="height:${i === z - a - 1 ? last.toFixed(3) : H}rem"><span ${nowIn && Math.abs(nowMin - (a + i) * 60) < 20 ? 'class="off"' : ''}>${time12(String(a + i).padStart(2, '0') + ':00')}</span><button data-hour="${a + i}" tabindex="-1" aria-label="${time12(String(a + i).padStart(2, '0') + ':00')}에 할 일 입력"></button></div>`).join('')
-    + `<div class="blks">${lanes(xs).map(x => block(x.g, `top:${y(x.from)};height:calc(${((x.to - x.from) / 60 * H).toFixed(3)}rem - 3px);left:${x.lane / x.n * 100}%;width:calc(${100 / x.n}% - 4px)`, x.to - x.from < 50)).join('')}</div>`
+    + `<div class="blks">${lanes(xs).map(x => block(x.g, `top:${y(x.from)};height:calc(${((x.to - x.from) / 60 * H).toFixed(3)}rem - 3px);left:${x.lane / x.n * 100}%;width:calc(${100 / x.n}% - 4px)`, x.to - x.from < 50, x.n > 1 && x.to - x.from < 90)).join('')}</div>`
     + (nowIn ? `<div class="nowline" style="top:${y(nowMin)}"><span>${esc(time12(`${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`))}</span></div>` : '');
 }
 setInterval(() => { if (S.view === 'week' && !document.hidden && $('#tt')) drawDay(); }, 60e3);

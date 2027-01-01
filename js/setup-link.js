@@ -17,4 +17,8 @@ export function receiveLink() { // 결과: 오류 문구 또는 ''
   const h = location.hash.slice(7); history.replaceState(null, '', location.pathname);
   try { store.set('incoming', dec(h).map(check)); return ''; } catch { return '설정 링크가 잘렸거나 올바르지 않습니다. 링크를 다시 받아 주세요.'; }
 }
-export function acceptIncoming(list) { S.sheets = [...S.sheets.filter(s => !list.some(n => n.id === s.id || (n.ssId === s.ssId && n.gid === s.gid))), ...list]; store.set('sheets', S.sheets); store.del('incoming'); }
+// 받은 시트는 고르지 않으면 기본 저장을 끈다. 이미 쓰던 시트는 내가 정한 값을 그대로 둔다
+export function acceptIncoming(got, on) {
+  const list = got.map(n => { const old = S.sheets.find(s => s.id === n.id || (s.ssId === n.ssId && s.gid === n.gid)); return { ...n, on: n.on && (on || !!old?.on), ...(old?.mine && { mine: true }) }; });
+  S.sheets = [...S.sheets.filter(s => !list.some(n => n.id === s.id || (n.ssId === s.ssId && n.gid === s.gid))), ...list]; store.set('sheets', S.sheets); store.del('incoming');
+}

@@ -49,8 +49,8 @@ function draw() {
 }
 function offerIncoming() {
   const list = store.get('incoming'); if (!list) return;
-  const el = openDialog(`<h2>받은 설정을 추가할까요?</h2><p>스프레드시트 ${list.length}개가 연결됩니다. 아는 사람이 보낸 링크일 때만 추가하세요.</p><ul>${list.map(s => `<li>${esc(s.name)}</li>`).join('')}</ul><button class="btn main" id="yes">추가</button> <button class="btn" id="no">추가 안 함</button>`);
-  $('#yes', el).onclick = () => { acceptIncoming(list); closeDialog(); load(); };
+  const el = openDialog(`<h2>받은 설정을 추가할까요?</h2><p>스프레드시트 ${list.length}개가 연결됩니다. 아는 사람이 보낸 링크일 때만 추가하세요.</p><ul>${list.map(s => `<li>${esc(s.name)}</li>`).join('')}</ul>${list.some(s => s.on) ? '<label class="check"><input type="checkbox" id="inon"><span>새 할 일을 쓸 때 이 시트에도 저장</span></label><p class="sub">내 PC와 폰에서 똑같이 쓰려면 켜세요. 동료의 시트라면 꺼 두는 편이 안전합니다.</p>' : ''}<button class="btn main" id="yes">추가</button> <button class="btn" id="no">추가 안 함</button>`);
+  $('#yes', el).onclick = () => { acceptIncoming(list, !!$('#inon', el)?.checked); closeDialog(); load(); };
   $('#no', el).onclick = () => { store.del('incoming'); closeDialog(); };
 }
 async function startDemo() {

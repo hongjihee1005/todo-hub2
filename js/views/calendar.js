@@ -24,7 +24,7 @@ export function mountCalendar(root) {
   root.innerHTML = `<div class="month"><div class="mh"><h2 id="mname"></h2><button class="chip" hidden></button><span class="step"><button class="now" id="mnow" hidden>오늘로</button><button class="arrow" id="mprev" aria-label="이전 달" title="이전 달">‹</button><button class="arrow" id="mnext" aria-label="다음 달" title="다음 달">›</button></span></div>
     <div class="wds" aria-hidden="true">${[...'일월화수목금토'].map((w, i) => `<span class="${i ? i === 6 ? 'sat' : '' : 'sun'}">${w}</span>`).join('')}</div><div id="grid"></div>
     <form id="caladd" autocomplete="off"><label for="cq" id="clabel"></label><div class="qline"><input id="cq" maxlength="500" placeholder="예: 오후 3시 예산 회의"><button id="csave">추가</button></div><div id="cread" class="read"></div><button type="button" class="link" id="cmore">저장할 곳, 메모까지 자세히 쓰기</button></form><p class="sub hint">날짜를 누르면 입력창이 열리고, 할 일을 끌면 날짜가 바뀝니다.</p></div><div id="picked" aria-live="polite"></div>`;
-  entry = makeEntry({ input: $('#cq'), out: $('#cread'), day: () => S.calDay, places: () => chosen().length });
+  entry = makeEntry({ input: $('#cq'), out: $('#cread'), day: () => S.calDay, places: () => chosen().map(t => t.name) });
   $('#mprev').onclick = () => move(-1); $('#mnext').onclick = () => move(1);
   $('#mnow').onclick = () => { adding = false; S.calDay = today(); S.month = S.calDay.slice(0, 7); go(); $('#grid .now').focus({ preventScroll: true }); };
   $('#grid').onclick = e => { const b = e.target.closest('[data-day]'); if (b) pick(b.dataset.day, !(adding && roomy() && b.dataset.day === S.calDay)); }; // 같은 날짜를 한 번 더 누르면 입력창을 닫는다

@@ -26,7 +26,7 @@ function drawBoard() {
   $('#head').textContent = S.q.trim() ? '찾은 할 일' : title;
   if (S.loading && !S.at) return void ($('#board').innerHTML = '<p class="none">불러오는 중입니다.</p>');
   let html = '', more = 0;
-  if (S.q.trim()) html = gs.length ? list(gs) : '<p class="none">찾는 할 일이 없습니다. 다른 말로 찾아 보세요.</p>';
+  if (S.q.trim()) html = `<p class="sub">완료한 일도 함께 찾습니다. 캘린더는 ${md(S.from)}부터 ${md(S.to)}까지 불러온 일정에서 찾습니다.${S.who ? ` 지금은 ‘${esc(S.who)}’만 봅니다.` : ''}</p>` + (gs.length ? list(gs) : '<p class="none">찾는 할 일이 없습니다. 다른 말로 찾아 보세요.</p>');
   else {
     const late = [], soon = [], days = new Map(), next = [];
     for (const g of gs) {

@@ -100,7 +100,7 @@ export function ensureRange(from, to) { if (from >= S.from && to <= S.to) return
 export const covers = (g, day) => !!g.date && (g.date === day || (!!g.until && g.date <= day && day <= g.until));
 export function visible(find = S.q) {
   const q = find.trim().toLowerCase();
-  return S.groups.filter(g => (S.done || !g.done) && (!S.who || keysOf(g).includes(S.who))
+  return S.groups.filter(g => (S.done || q || !g.done) && (!S.who || keysOf(g).includes(S.who))
     && (!q || `${g.title} ${g.owner} ${g.cat} ${g.memo} ${g.items.map(i => sourceOf(i.src).name).join(' ')}`.toLowerCase().includes(q)));
 }
 export const owners = g => g.owner.split(/\s*[,/·]\s*/).filter(Boolean);

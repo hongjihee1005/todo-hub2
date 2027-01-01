@@ -26,7 +26,7 @@ const place = g => { const p = infoOf(g).place; return p ? ` <span class="pl">${
 // 낮은 줄에는 단추 대신 작은 그림만 둔다. 누르면 수정 창에서 걸거나 열 수 있다
 const glyph = g => { const i = infoOf(g), s = (i.phone ? pic('phone') : '') + (i.url ? pic('url') : '') + (i.file ? pic('file') : ''); return s && `<span class="gl">${s}</span>`; };
 // 시간표에 놓는 칸
-export const block = (g, pos, small) => `<div class="blk tint ${g.done ? 'done' : ''} ${small ? 'small' : ''}" style="--c:${colorFor(g)};${pos}">${g.canDone ? check(g) : ''}<button class="open" data-open="${esc(g.id)}"><span class="t">${esc(g.title)}</span><span class="o">${[tag(g), esc(clock(g))].filter(Boolean).join(', ')}${place(g)}</span></button></div>`;
+export const block = (g, pos, small, slim) => `<div class="blk tint ${g.done ? 'done' : ''} ${small ? 'small' : ''} ${slim ? 'slim' : ''}" style="--c:${colorFor(g)};${pos}">${g.canDone ? check(g) : ''}<button class="open" data-open="${esc(g.id)}"><span class="t">${esc(g.title)}</span><span class="o">${[tag(g), esc(clock(g))].filter(Boolean).join(', ')}${place(g)}</span></button></div>`;
 export function row(g, short) {
   const [w, cls] = when(g, short), acts = actions(infoOf(g), g.title), notes = [g.until && `${dateText(g.until)}까지`, g.partial && '일부만 완료'].filter(Boolean);
   return `<li class="item tint ${g.done ? 'done' : ''} ${acts ? 'has' : ''}" style="--c:${colorFor(g)}">${check(g)}

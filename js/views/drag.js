@@ -1,5 +1,5 @@
 // 월간: 할 일을 끌어 다른 날짜에 놓으면 날짜가 바뀐다. 마우스는 바로, 손가락은 길게 눌러서 끈다(그냥 밀면 화면이 움직인다)
-import { S, covers, canMove, moveTo, same } from '../state.js';
+import { S, sourceOf, covers, canMove, moveTo, same } from '../state.js';
 import { addDays, dayDiff } from '../core.js';
 import { $, $$, toast } from '../ui.js';
 import { dateText } from './rows.js';
@@ -45,7 +45,7 @@ function end() {
 async function drop({ g, to }) {
   const old = g.date; toast('날짜를 옮기는 중입니다.');
   const errs = await moveTo(g, to); if (errs.length) return toast(errs.join(' / '));
-  toast(`‘${g.title}’을(를) ${dateText(to)}로 옮겼습니다.`, { label: '되돌리기', run: async () => { const n = same(g), e = n ? await moveTo(n, old) : ['항목을 찾지 못했습니다. 새로고침 후 다시 해 주세요.']; toast(e.length ? e.join(' / ') : '되돌렸습니다.'); } });
+  toast(`‘${g.title}’을(를) ${dateText(to)}로 옮겼습니다. 바뀐 곳: ${[...new Set(g.items.map(i => sourceOf(i.src).name))].join(', ')}`, { label: '되돌리기', run: async () => { const n = same(g), e = n ? await moveTo(n, old) : ['항목을 찾지 못했습니다. 새로고침 후 다시 해 주세요.']; toast(e.length ? e.join(' / ') : '되돌렸습니다.'); } });
 }
 const noClick = () => { const f = e => { e.preventDefault(); e.stopPropagation(); }; addEventListener('click', f, { capture: true, once: true }); setTimeout(() => removeEventListener('click', f, true), 50); };
 

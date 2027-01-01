@@ -128,7 +128,7 @@ header{border-bottom:1px solid var(--line)}.top{position:relative;display:flex;f
 @media (min-width:961px){#qbox .qopen{width:max(100%,640px)}}
 @media (max-width:620px){.cal .cg button{width:2.5rem;height:2.4rem;font-size:1rem}.cal .cg{max-width:24rem;margin:auto}}
 .ap .seg{flex:none}.ap button{white-space:nowrap}
-@media (max-width:620px){.qside,#qread{display:contents}#qread .rd{order:-2}#qread .ap{order:-1}}
+@media (max-width:620px){.qside,#qread{display:contents}#qread .rt{order:-2}#qread .ap{order:-1}}
 /* 날짜 제목을 누르면 펼쳐지는 달력 */
 #dcal:not([hidden]){position:absolute;z-index:5;top:calc(100% + 6px);left:0;width:min(20rem,100%);background:var(--bg);border-radius:14px;padding:12px 14px 16px;box-shadow:0 8px 36px #0003,0 0 0 1px var(--line)}
 .v-month,.m-month .v-month{margin-top:8px}#picked .mh{min-height:var(--h)}#picked .mh h2{padding:0}
@@ -239,3 +239,10 @@ dialog.edit{width:min(560px,calc(100vw - 32px));max-width:none;max-height:calc(1
 @media (max-width:620px){#soon,#late{height:1.7rem;padding:0 7px;font-size:.8125rem}}
 /* 좁은 폰: 밀린 일이 있으면 그것만 위에 둔다. 곧 마감은 오늘 바로 아래에 이어진다 */
 @media (max-width:480px){#late:not([hidden])+#soon{display:none}}
+/* 줄 맞춤 */
+.rt{flex:1 1 100%}.rt>span{display:block}.pt{color:var(--sub);font-size:.9375rem}
+.edit .fr #e-remind{padding-left:0}.edit .fr #e-remind:hover{background:none}.fr select{border:0;background:var(--soft);border-radius:var(--r);margin:0}.ln .btn.up{margin:0}
+.edit .ws[data-k=cat]{gap:2px}.edit .ws[data-k=cat] .who{padding:0 9px}
+.conn.cals div{flex:1 1 9rem}
+@media (max-width:620px){.blk.slim .o{display:none}.blk.slim .t{font-size:.875rem;line-height:1.3}.blk.slim .open{padding-right:4px}.acts{margin-top:-8px}.fr small.sub{font-size:.875rem}.conn.cals li{gap:4px 12px}}
+@media (hover:none){#e-until::-webkit-calendar-picker-indicator{display:none}}
