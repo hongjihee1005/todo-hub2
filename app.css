@@ -542,3 +542,4 @@ html:not(.wide) .month>.mh{box-shadow:inset 0 -4px var(--wood);padding-bottom:10
 .wide #board .plan .w{font-weight:700;color:var(--key)}
 .low{margin-top:34px}
 .wide .menu .tools{z-index:2}
+.wide #people:not([hidden]){z-index:auto}
