@@ -200,6 +200,11 @@ export function cellValue(field, value, cfg, rows, ownRow) {
 /* ---------- 캘린더 ---------- */
 // 캘린더에는 담당 칸이 없어 설명 첫 줄에 적는다. 이 앱이 만든 일정만 다시 담당으로 읽는다
 export const joinDesc = (owner, memo) => [owner && '담당: ' + owner, memo].filter(Boolean).join('\n');
+// 구글 캘린더 화면에서 고친 설명에는 줄바꿈과 링크가 HTML로 들어 있어 글자로 바꾼다
+export const plainDesc = s => !/<\/?(br|a|p|b|i|u|ul|ol|li|span|div|strong|em|html-blob)\b[^>]*>|&(amp|lt|gt|quot|nbsp|#39);/i.test(s) ? s : s
+  .replace(/<a\b[^>]*?href="([^"]*)"[^>]*>([\s\S]*?)<\/a>/gi, (m, u, t) => { const x = t.replace(/<[^>]*>/g, '').trim(); return !x || x === u || u.startsWith('mailto:') ? x || u : `${x} ${u}`; })
+  .replace(/<br\s*\/?>|<\/(p|div|li|ul|ol)>/gi, '\n').replace(/<\/?(a|p|b|i|u|ul|ol|li|span|div|strong|em|html-blob)\b[^>]*>/gi, '')
+  .replace(/&nbsp;/g, ' ').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&').replace(/\n{3,}/g, '\n\n').trim();
 const splitDesc = (s, own) => { const m = own && s.match(/^담당: ([^\n]+)(?:\n([\s\S]*))?$/); return m ? { owner: m[1].trim(), memo: m[2] || '' } : { owner: '', memo: s }; };
 export function eventToItem(ev, cal) {
   const timed = !!ev.start?.dateTime;
@@ -213,7 +218,7 @@ export function eventToItem(ev, cal) {
   return {
     src: 'cal:' + cal.id, kind: 'cal', eventId: ev.id, ev, title: sum.replace(/^✅\s*/, ''), date: s.date, dateText: '', time: s.time,
     end: e && e.date === s.date ? e.time : '', until: lastDay > s.date ? lastDay : '',
-    ...splitDesc(ev.description || '', own), cat: ev.extendedProperties?.private?.todohubCat || '', done: /^✅/.test(sum),
+    ...splitDesc(plainDesc(ev.description || ''), own), cat: ev.extendedProperties?.private?.todohubCat || '', done: /^✅/.test(sum),
     canDone: canEdit, canEdit, own,
   };
 }

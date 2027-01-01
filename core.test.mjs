@@ -1,3 +1,4 @@
+import { plainDesc } from './js/core.js';
 import test from 'node:test'; import a from 'node:assert/strict'; import * as c from './js/core.js';
 const Y='2026-03';
 test('날짜 해석', () => {
@@ -62,4 +63,8 @@ test('앱에서만 하는 완료 표시', () => {
   const g = c.groupItems([i])[0]; a.ok(g.canDone && !g.closed && !g.done && !g.tracked);
   a.ok(c.groupItems([{ ...i, row: '1.9' }], m)[0].done, '줄이 밀려도 유지'); a.ok(!c.groupItems([{ ...i, date: '2027-01-02' }], m)[0].done);
   const k = c.groupItems([i, { ...i, src: 'cal:x', canDone: true }], m)[0]; a.ok(k.done && !k.closed, '완료 열이 있어도 앱에서만 체크'); a.ok(c.groupItems([{ ...i, canDone: true, done: true }])[0].closed);
+});
+
+test('캘린더 설명의 HTML을 글자로', () => {
+  for (const [x, y] of [['가<br>나', '가\n나'], ['a < b & c', 'a < b & c'], ['<a href="https://a.kr/?x=1&amp;y=2">https://a.kr/?x=1&amp;y=2</a>', 'https://a.kr/?x=1&y=2'], ['<a href="https://a.kr">신청</a>', '신청 https://a.kr'], ['<p>가</p><p>나 &lt;b&gt;</p>', '가\n나 <b>'], ['<초등> 안내', '<초등> 안내']]) if (plainDesc(x) !== y) throw Error(`${x} → ${plainDesc(x)}`);
 });

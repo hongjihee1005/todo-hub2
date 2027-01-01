@@ -3,7 +3,8 @@ import * as G from './google.js';
 import { watchDrop } from './views/importer.js';
 import { store } from './store.js';
 import { drawLogo } from './logo.js';
-import { syncMarks, refreshSite, S, load, onChange, changed, restoreCache, persist } from './state.js';
+import { addDays } from './core.js';
+import { today, syncMarks, refreshSite, S, load, onChange, changed, restoreCache, persist } from './state.js';
 import { $, $$, esc, toast, openDialog, closeDialog } from './ui.js';
 import { receiveLink, acceptIncoming } from './setup-link.js';
 import { mountQuick, drawQuick } from './views/quick.js';
@@ -60,8 +61,19 @@ function welcome(err) {
   $('#app').innerHTML = `<div class="welcome"><h1>할 일을 한 번 쓰면 캘린더와 여러 시트에 함께 저장됩니다</h1><p>흩어진 업무를 한 화면에 모아 보고, 완료 표시까지 한 번에 합니다.</p>${err ? `<p class="warn">${esc(err)}</p>` : ''}
     <button class="btn main" data-act="login">구글로 로그인</button> <button class="btn" data-act="demo">예시로 둘러보기</button></div>`;
 }
-// 다른 기기에서 체크하고 돌아오면 바로 맞춘다
-document.addEventListener('visibilitychange', () => { if (!document.hidden && S.at && !S.demo && G.loggedIn()) { refreshSite(); syncMarks().catch(() => {}); } });
+// 켜 둔 채 자정이 지나면 오늘로 넘어간다. 다른 날을 보고 있었으면 그대로 둔다
+let day = today();
+function newDay() { const t = today(); if (t === day) return false; if (S.calDay === day) { S.calDay = t; S.month = t.slice(0, 7); } if (addDays(t, 93) > S.to) S.to = addDays(t, 93); day = t; return true; }
+setInterval(() => { if (!document.hidden && $('#view') && newDay()) { changed(); if (!S.demo && G.loggedIn()) load(); } }, 60e3);
+// 앱으로 돌아오면: 로그인이 끝났으면 화면 없이 갱신하고, 5분이 지났으면 다시 읽고, 아니면 체크만 맞춘다. 쓰던 글이 있으면 건드리지 않는다
+const typing = () => $('#dialog').open || $$('input:not([type=checkbox],[type=file]),textarea', $('#app')).some(x => x.value && x.id !== 'myname');
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden || !$('#view')) return;
+  const next = newDay(); if (next) changed();
+  if (S.demo || !S.at || typing()) return;
+  if (!G.loggedIn()) { if (!S.needLogin && navigator.onLine && store.get('email')) G.login(true); return; }
+  refreshSite(); if (next || Date.now() - S.at > 3e5) load(); else syncMarks().catch(() => {});
+});
 watchDrop();
 const actions = { refresh: load, close: closeDialog, login: () => G.login(), demo: startDemo, exitdemo: () => location.reload() };
 document.addEventListener('keydown', e => {

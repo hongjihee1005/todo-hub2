@@ -129,7 +129,7 @@ export async function patchEvent(calId, item, ch) {
   if ('title' in ch || 'done' in ch) b.summary = ((ch.done ?? item.done) ? DONE_MARK : '') + (ch.title ?? item.title);
   if ('memo' in ch || ('owner' in ch && item.own)) b.description = item.own ? joinDesc(ch.owner ?? item.owner, ch.memo ?? item.memo) : ch.memo;
   if ('cat' in ch) b.extendedProperties = { private: { ...item.ev.extendedProperties?.private, todohubCat: ch.cat } };
-  if ('date' in ch || 'time' in ch || 'end' in ch) Object.assign(b, eventTimes({ date: ch.date ?? item.date, time: ch.time ?? item.time, end: 'end' in ch ? ch.end : '' }, tz(), item.ev));
+  if ('date' in ch || 'time' in ch || 'end' in ch) Object.assign(b, eventTimes({ date: ch.date ?? item.date, time: ch.time ?? item.time, end: 'end' in ch ? ch.end : 'time' in ch ? item.end : '' }, tz(), item.ev));
   if (Object.keys(b).length) await call('PATCH', `${CAL}/calendars/${encodeURIComponent(calId)}/events/${encodeURIComponent(item.eventId)}`, b);
 }
 
