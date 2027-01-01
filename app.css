@@ -609,3 +609,27 @@ html:not(.wide) #team section.t-now{background:light-dark(#eef5f1,#1b2622);margi
 .wide #grid button{min-height:max(6.4rem,(100dvh - 17rem)/6)}#wsum b{margin-left:7px}
 /* 월간 제목은 잘리지 않게 두 줄까지 */
 .wide .ev>.tint{white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-height:1.35}.wide .ev{gap:5px}
+
+/* ---------- 손맛: 제목 글꼴, 분필 동그라미와 분필 선 ----------
+   Title은 원티드 산스 가장 굵은 것(SIL OFL)에서 날짜와 화면 제목에 쓰는 글자만 남긴 것. 없는 글자는 프리텐다드로 나온다 */
+@font-face{font-family:Title;font-weight:700 900;font-display:swap;src:url(fonts/Title.woff2) format("woff2")}
+#wdate b,#head,#mname,#tname,#strip b,#dname,.welcome h1,.wname,.low h3,#board>section>h3,#team h3{font-family:Title,Pretendard,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;font-weight:900}
+#wdate b{font-size:2.5rem;letter-spacing:-.045em}.wide #head,.wide #mname,.wide #tname{font-size:1.75rem;letter-spacing:-.035em}.wide #strip b,.wide #strip [aria-pressed=true] b{font-size:1.5rem;font-weight:900;letter-spacing:-.02em}.wide #strip .now b{font-size:2.25rem;line-height:1.1}
+.wide #strip button{align-items:baseline}.wide #strip .now{padding-block:5px 7px}#board h3 b,#board h3{letter-spacing:-.02em}
+/* 분필 동그라미 */
+#wcal .cg .now,#strip .now b{position:relative}
+#wcal .cg .now,#wcal .cg .now[aria-pressed=true]{background:none;color:var(--wood);font-weight:700;overflow:visible}
+#wcal .cg .now::after,html:not(.wide) #strip .now b::after{content:"";position:absolute;inset:-5px -7px;background:var(--wood);pointer-events:none;-webkit-mask:var(--ring) center/100% 100% no-repeat;mask:var(--ring) center/100% 100% no-repeat}
+html:not(.wide) #strip .now b,html:not(.wide) #strip .now[aria-pressed=true] b{background:none;color:var(--wood);font-weight:900}html:not(.wide) #strip .now[aria-pressed=true] b{color:var(--chalk)}
+:root{--ring:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 50' preserveAspectRatio='none'%3E%3Cg fill='none' stroke='%23000' stroke-linecap='round'%3E%3Cpath stroke-width='2.600' d='M40 6C28 1 11 5 6 17C1 30 11 44 28 46C45 47 57 37 55 23C53 11 40 4 25 7'/%3E%3Cpath stroke-width='.9' opacity='.7' d='M42 8C30 3 13 7 8 18C4 30 13 42 29 44C44 45 55 36 53 24'/%3E%3C/g%3E%3C/svg%3E")}
+/* 분필 선 */
+#wbar{position:relative;height:8px;margin-top:9px}#wbar::before,#wbar::after{content:"";position:absolute;left:0;top:0;height:8px;width:100%;background:#ffffff2e;-webkit-mask:var(--line1) 0/100% 100% no-repeat;mask:var(--line1) 0/100% 100% no-repeat}#wbar::after{background:var(--wood);clip-path:inset(0 calc(100% - 100% * var(--p)) 0 0);transition:clip-path .35s ease-out}@media (prefers-reduced-motion:reduce){#wbar::after{transition:none}}
+:root{--line1:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 250 8' preserveAspectRatio='none'%3E%3Cpath d='M2 4.500C40 2.800 82 5.600 124 4S206 2.900 248 4.300' fill='none' stroke='%23000' stroke-width='4.200' stroke-linecap='round'/%3E%3C/svg%3E")}
+/* 주간판 윗선은 검정 대신 칠판 초록 */
+.plan section,.plan .gone{border-top-color:var(--wall)}.wide .wds{border-bottom-color:var(--wall)}#board .low h3{border-bottom-color:var(--wall)}@media (prefers-color-scheme:dark){.plan section,.plan .gone,.wide .wds,#board .low h3{border-color:#3f6b59}}
+/* 할 일 창: 제목은 칠판에, 내용은 종이에 */
+.edit form{padding-top:0}.edit .eh{margin:0 -24px 10px;padding:16px 24px 14px;background:var(--wall);color:var(--chalk);box-shadow:inset 0 -4px var(--wood)}.edit .eh #e-title,.edit .eh #e-title:hover{background:none;color:var(--chalk)}.edit .eh #e-title:focus{background:var(--rub);outline:2px solid var(--wood);outline-offset:0}.edit .eh #e-title::placeholder{color:var(--dust)}.edit .eh .x{color:var(--dust)}.edit .eh .x:hover{background:var(--rub);color:var(--chalk)}.edit .eh :focus-visible{outline-color:var(--wood)}
+.edit .eh~.fr.g:first-of-type{border-top:0}
+@media (max-width:620px){.edit .eh{margin-inline:-20px;padding-inline:20px}}
+#team h3 small{font-family:Pretendard,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;font-weight:400;letter-spacing:0}
+.edit .eh+.fr,.edit .eh+*+.fr{border-top:0!important;margin-top:0}

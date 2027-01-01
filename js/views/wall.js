@@ -1,5 +1,5 @@
 // PC의 왼쪽 칠판: 고른 날짜, 오늘 남은 일의 수, 달력. 어느 화면에서나 같은 자리에 있다
-import { S, today, visible, covers, ensureRange, changed } from '../state.js';
+import { S, today, visible, covers, keysOf, ensureRange, changed } from '../state.js';
 import { addDays, weekday } from '../core.js';
 import { $, wide } from '../ui.js';
 import { md } from './rows.js';
@@ -18,5 +18,8 @@ export function drawWall() {
   const t = today(), d = S.calDay, all = visible(''), now = all.filter(g => !g.done && covers(g, t)).length, late = all.filter(g => g.tracked && !g.done && g.date && (g.until || g.date) < t).length;
   $('#wdate').innerHTML = `<b>${md(d)}</b><span>${weekday(d)}요일</span>`;
   $('#wsum').innerHTML = S.at ? `<span>오늘 남은 일<b>${now}</b></span>${late ? `<i>밀린 일<b>${late}</b></i>` : ''}` : '';
+  // 오늘 일 가운데 얼마나 했는지 분필 선으로 보인다
+  const mine = S.groups.filter(g => g.canDone && covers(g, t) && (!S.who || keysOf(g).includes(S.who))), did = mine.filter(g => g.done).length, bar = $('#wbar');
+  bar.hidden = !S.at || !mine.length; bar.style.setProperty('--p', mine.length ? did / mine.length : 0); bar.setAttribute('aria-label', `오늘 할 일 ${mine.length}개 가운데 ${did}개를 마쳤습니다`); bar.title = bar.getAttribute('aria-label');
   cal.draw(d);
 }

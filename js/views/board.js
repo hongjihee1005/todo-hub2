@@ -40,7 +40,7 @@ function drawBoard() {
     const days = [0, 1, 2, 3, 4, 5, 6].map(i => addDays(sun, i)), past = g => now && g.date && (g.until || g.date) < t && !g.done, late = gs.filter(g => past(g) && g.tracked), next = [], soon = [];
     const on = days.map(d => gs.filter(g => covers(g, d) && !past(g)));
     for (const g of gs) if (!g.date) next.push(g); else if (g.date > sat) { if (now && isSoon(g)) soon.push(g); else if (S.far || dayDiff(sat, g.date) <= (g.plan ? 7 : 31)) next.push(g); else more++; }
-    $('#view').style.setProperty('--cols', days.map((d, i) => d === t ? '1.55fr' : d < t && !on[i].length && now ? '.38fr' : '1fr').join(' '));
+    $('#view').style.setProperty('--cols', days.map((d, i) => d === t ? '1.55fr' : d < t && !on[i].length && now ? '.38fr' : !on[i].length && (i === 0 || i === 6) ? '.62fr' : '1fr').join(' '));
     html = `<div class="plan">${days.map((d, i) => `<section data-d="${d}" class="${d === t ? 'now' : d < t ? 'gone' : ''} ${d === S.calDay ? 'on' : ''}">${on[i].length ? list(on[i], true) : ''}<button class="pad" data-add="${d}" tabindex="-1" aria-label="${dateText(d)}에 할 일 추가"></button></section>`).join('')}</div>
       <div class="low">${part('past', `밀린 일 <b>${late.length}</b>`, late)}${soon.length ? `<section class="p-soon"><h3>곧 마감</h3>${list(soon, 'soon')}</section>` : ''}${next.length || more ? `<section class="p-next"><h3>다가오는 업무</h3>${list(next)}${more ? `<button class="link" id="far">그 뒤 업무 ${more}개 더 보기</button>` : ''}</section>` : ''}</div>`; more = 0;
   } else {

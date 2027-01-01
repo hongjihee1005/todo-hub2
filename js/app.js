@@ -28,7 +28,7 @@ const WEEK = icon('<path d="M4 5.500h16M4 12h16M4 18.500h10"/>'), MONTH = icon('
 const link = (k, pic) => `<a href="#${k}" data-nav="${k}" aria-label="${VIEWS[k][0]}" title="${VIEWS[k][0]}">${pic}<em>${VIEWS[k][0]}</em></a>`;
 
 function shell() {
-  $('#app').innerHTML = `<header><div class="in top"><a class="brand" href="#week"><img id="logo" alt="">T할일모아</a><button id="turn" data-act="refresh">${TURN}</button><div id="wday"><p id="wdate"></p><p id="wsum"></p><div id="wcal" class="cal" role="group" aria-label="날짜 고르기"></div></div><div id="filter"></div><div class="menu"><nav class="views" aria-label="보기">${link('week', WEEK)}${link('month', MONTH)}${link('team', TEAM)}</nav><span class="tools">${link('connect', GEAR)}</span></div></div></header>
+  $('#app').innerHTML = `<header><div class="in top"><a class="brand" href="#week"><img id="logo" alt="">T할일모아</a><button id="turn" data-act="refresh">${TURN}</button><div id="wday"><p id="wdate"></p><p id="wsum"></p><div id="wbar" role="img" hidden></div><div id="wcal" class="cal" role="group" aria-label="날짜 고르기"></div></div><div id="filter"></div><div class="menu"><nav class="views" aria-label="보기">${link('week', WEEK)}${link('month', MONTH)}${link('team', TEAM)}</nav><span class="tools">${link('connect', GEAR)}</span></div></div></header>
     <main class="in"><div id="qbox"></div><div id="notes"></div><div id="view"></div></main>`;
   mountWall(); mountQuick($('#qbox')); mountFilter($('#filter')); onChange(draw); drawLogo(); route();
 }

@@ -92,3 +92,8 @@ INCLUDING ANY GENERAL, SPECIAL, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL
 DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
 FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
 OTHER DEALINGS IN THE FONT SOFTWARE.
+
+---
+fonts/Title.woff2: Wanted Sans ExtraBlack(https://github.com/wanteddev/wanted-sans)에서 쓰는 글자만 남기고 이름을 Title로 바꾼 것
+Copyright © 2024 Wanted Lab, Inc.
+Licensed under the SIL Open Font License, Version 1.1 (same terms as above).
