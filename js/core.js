@@ -1,7 +1,7 @@
 // 화면과 무관한 순수 로직: 날짜 해석, 열 추측, 시트 행 ↔ 할 일 변환, 묶기
 const WD = '일월화수목금토';
 const pad = n => String(n).padStart(2, '0');
-export const FIELDS = ['title', 'date', 'time', 'owner', 'status', 'memo', 'cat'];
+export const FIELDS = ['title', 'date', 'time', 'owner', 'status', 'memo', 'cat', 'dept'];
 export const DONE_MARK = '✅ ';
 
 export const toISO = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
@@ -95,6 +95,7 @@ const WORDS = {
   owner: ['담당', '담당자', '책임자', '이름', '작성자', 'owner'],
   status: ['완료', '완료여부', '상태', '진행', '진행상황', '확인', '체크', '처리', 'done', 'status'],
   cat: ['분류', '구분', '업무분류', '업무구분', '카테고리', '종류', '영역', 'category'],
+  dept: ['부서', '부서명', '담당부서', '주관부서', '소속', '소속부서', '팀명', 'department'],
   memo: ['비고', '메모', '참고', '세부', '세부내용', '상세', 'note', 'memo'],
 };
 function score(field, header) {
@@ -157,13 +158,13 @@ export function rowsToItems(rows, merges, cfg) {
       src: cfg.id, kind: 'sheet', row: i + 1, raw: snapshot(rows[i], cols), title, date,
       dateText: date ? '' : String(rawDate).trim(), dateMerged: !!top,
       time: parseTime(cell('time')), end: '', timeText: String(typeof cell('time') === 'string' ? cell('time') : '').trim(),
-      owner: String(cell('owner')).trim(), memo: String(cell('memo')).trim(), cat: String(cell('cat')).trim(),
+      owner: String(cell('owner')).trim(), memo: String(cell('memo')).trim(), cat: String(cell('cat')).trim(), dept: String(cell('dept')).trim(),
       done: isDone(cell('status'), cfg), state: stateOf(cell('status'), cfg), canDone: cols.status != null, canEdit: true, own: false,
     });
   }
   return out;
 }
-export const snapshot = (row, cols) => JSON.stringify(FIELDS.map(f => cols[f] == null ? null : row?.[cols[f]] ?? ''));
+export const snapshot = (row, cols) => JSON.stringify(FIELDS.filter(f => f !== 'dept' || cols.dept != null).map(f => cols[f] == null ? null : row?.[cols[f]] ?? ''));
 
 // 저장 직전, 다른 사람이 행을 옮겼는지 확인한다. 찾을 수 없으면 0
 export function locateRow(rows, item, cols, headerRow) {
@@ -221,7 +222,7 @@ export function eventToItem(ev, cal) {
   return {
     src: 'cal:' + cal.id, kind: 'cal', eventId: ev.id, ev, title: sum.replace(/^✅\s*/, ''), date: s.date, dateText: '', time: s.time,
     end: e && e.date === s.date ? e.time : '', until: lastDay > s.date ? lastDay : '',
-    ...splitDesc(plainDesc(ev.description || ''), own), cat: ev.extendedProperties?.private?.todohubCat || '', done: /^✅/.test(sum),
+    ...splitDesc(plainDesc(ev.description || ''), own), cat: ev.extendedProperties?.private?.todohubCat || '', dept: ev.extendedProperties?.private?.todohubDept || '', done: /^✅/.test(sum),
     canDone: canEdit, canEdit, own,
   };
 }
@@ -263,7 +264,7 @@ export function groupItems(items, marked = () => false) {
       plan: items.every(i => i.plan),
       id: items.map(i => i.src + '#' + (i.eventId || i.row)).join('+'), items,
       title: items[0].title, date: pick('date'), dateText: pick('dateText'), time: pick('time'), end: pick('end'), timeText: pick('timeText'),
-      until: pick('until'), owner: items.find(i => i.kind === 'sheet' && i.owner)?.owner || pick('owner'), memo: pick('memo'), cat: pick('cat'),
+      until: pick('until'), owner: items.find(i => i.kind === 'sheet' && i.owner)?.owner || pick('owner'), memo: pick('memo'), cat: pick('cat'), dept: pick('dept'),
       state: pick('state'), canDone: true, closed, done, partial: !done && nDone > 0,
       // 지난 일을 '밀린 업무'로 볼지: 완료 열이 있는 시트이거나 이 앱에서 넣은 일정일 때만
       tracked: items.some(i => i.own || (i.kind === 'sheet' && i.canDone)),

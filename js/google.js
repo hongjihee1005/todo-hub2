@@ -37,7 +37,7 @@ export function finishLogin() {
   const drive = got.includes(DRIVE_SCOPE); store.set('drive', drive);
   return { ok: true, ask: o.ask, ...(o.ask && !drive && { error: '드라이브 항목에 체크하지 않아 파일 저장을 켜지 않았습니다.' }) };
 }
-export function logout() { ['token', 'email', 'cache', 'marks', 'drive', 'folder', 'news', 'trash', 'shareSrc'].forEach(k => store.del(k)); }
+export function logout() { ['token', 'email', 'cache', 'marks', 'drive', 'folder', 'news', 'trash', 'shareSrc', 'popSent', 'depts'].forEach(k => store.del(k)); }
 
 async function call(method, url, body, tried) {
   let status, data;
@@ -118,23 +118,25 @@ export async function listEvents(calId, fromISO, toISO) {
 const tz = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
 const clean = t => Object.fromEntries(Object.entries(t).filter(([, v]) => v !== null));
 // 전날 오후 6시 알림. 구글은 시작 몇 분 전인지로 적는다(종일 일정은 0시가 시작)
-const before = time => 360 + (time ? +time.slice(0, 2) * 60 + +time.slice(3) : 0), ours = (r, time) => r.method === 'popup' && r.minutes === before(time);
+const before = time => 360 + (time ? +time.slice(0, 2) * 60 + +time.slice(3) : 0), ours = (r, time) => ['popup', 'email'].includes(r.method) && r.minutes === before(time);
+// 알림을 받는 방법: popup(구글 캘린더 알림), email(메일)
+export const remindBy = () => { const xs = (store.get('remindBy') || []).filter(m => ['popup', 'email'].includes(m)); return xs.length ? xs : ['popup']; };
 export const hasRemind = i => !i.ev?.reminders?.useDefault && !!i.ev?.reminders?.overrides?.some(r => ours(r, i.time));
 // 회의 30분 전 같은 그 캘린더의 평소 알림은 그대로 두고 더한다
-const withRemind = (time, others) => ({ useDefault: false, overrides: [{ method: 'popup', minutes: before(time) }, ...(time ? others.filter(r => !ours(r, time)) : [])].slice(0, 5) });
+const withRemind = (time, others) => ({ useDefault: false, overrides: [...remindBy().map(method => ({ method, minutes: before(time) })), ...(time ? others.filter(r => !ours(r, time)) : [])].slice(0, 5) });
 // eventId를 앱이 정하므로 같은 저장을 다시 눌러도 일정이 두 개 생기지 않는다
 export async function createEvent(calId, f, eventId, defaults = []) {
   const t = eventTimes(f, tz());
   try {
     await call('POST', `${CAL}/calendars/${encodeURIComponent(calId)}/events`, { id: eventId, summary: (f.done ? DONE_MARK : '') + f.title,
-      description: joinDesc(f.owner, f.memo), start: clean(t.start), end: clean(t.end), ...(f.repeat && { recurrence: [rrule(f.date, f.time, f.repeat)] }), ...(f.remind && { reminders: withRemind(f.time, defaults) }), extendedProperties: { private: { todohub: '1', ...(f.cat && { todohubCat: f.cat }) } } });
+      description: joinDesc(f.owner, f.memo), start: clean(t.start), end: clean(t.end), ...(f.repeat && { recurrence: [rrule(f.date, f.time, f.repeat)] }), ...(f.remind && { reminders: withRemind(f.time, defaults) }), extendedProperties: { private: { todohub: '1', ...(f.cat && { todohubCat: f.cat }), ...(f.dept && { todohubDept: f.dept }) } } });
   } catch (e) { if (e.status !== 409) throw e; }
 }
 export async function patchEvent(calId, item, ch, defaults = []) {
   const b = {};
   if ('title' in ch || 'done' in ch) b.summary = ((ch.done ?? item.done) ? DONE_MARK : '') + (ch.title ?? item.title);
   if ('memo' in ch || ('owner' in ch && item.own)) b.description = item.own ? joinDesc(ch.owner ?? item.owner, ch.memo ?? item.memo) : ch.memo;
-  if ('cat' in ch) b.extendedProperties = { private: { ...item.ev.extendedProperties?.private, todohubCat: ch.cat } };
+  if ('cat' in ch || 'dept' in ch) b.extendedProperties = { private: { ...item.ev.extendedProperties?.private, ...('cat' in ch && { todohubCat: ch.cat }), ...('dept' in ch && { todohubDept: ch.dept }) } };
   if ('date' in ch || 'time' in ch || 'end' in ch) Object.assign(b, eventTimes({ date: ch.date ?? item.date, time: ch.time ?? item.time, end: 'end' in ch ? ch.end : 'time' in ch ? item.end : '' }, tz(), item.ev));
   const time = ch.time ?? item.time, had = hasRemind(item), want = ch.remind ?? had;
   if (want !== had || (had && time !== item.time)) {

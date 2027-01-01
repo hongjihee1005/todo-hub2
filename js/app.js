@@ -15,6 +15,7 @@ import { mountConnect, drawConnect } from './views/connect.js';
 import { openEditor } from './views/editor.js';
 import { tick } from './views/rows.js';
 import { openNews } from './views/news.js';
+import { due } from './alarm.js';
 import './views/drag.js';
 
 const VIEWS = { week: ['주간', mountWeek, drawWeek], month: ['월간', mountCalendar, drawCalendar], connect: ['설정', mountConnect, drawConnect] };
@@ -76,6 +77,18 @@ document.addEventListener('visibilitychange', () => {
   if (!G.loggedIn()) { if (!S.needLogin && navigator.onLine && store.get('email')) G.login(true); return; }
   refreshSite(); if (next || Date.now() - S.at > 3e5) load(); else syncMarks().catch(() => {});
 });
+// 이 앱의 팝업: 화면을 보고 있으면 앱 안의 창으로, 다른 창을 보고 있으면 기기 알림으로 띄운다
+let sent = store.get('popSent', []), busy = false;
+async function alarm() {
+  if (busy || !store.get('pop') || !S.at || S.loading || !$('#view')) return;
+  const seen = document.visibilityState === 'visible', now = new Date(), list = due(S.groups, now, sent); if (!list.length || (seen && $('#dialog').open)) return;
+  busy = true; sent = [...sent.filter(k => k.startsWith(today())), ...list.map(x => x.key)]; if (!S.demo) store.set('popSent', sent);
+  try {
+    if (!seen && 'Notification' in window && Notification.permission === 'granted') { const r = await navigator.serviceWorker?.getRegistration(); for (const x of list) { const o = { body: x.lines.slice(0, 5).join('\n'), icon: 'icons/board-192.png', tag: x.key }; if (r) await r.showNotification(x.title, o); else new Notification(x.title, o); } }
+    if (!$('#dialog').open) { const el = openDialog(`${list.map(x => `<h2>${esc(x.title)}</h2><ul class="newsl">${x.lines.slice(0, 12).map(l => `<li>${esc(l)}</li>`).join('')}${x.lines.length > 12 ? `<li>그 밖에 ${x.lines.length - 12}개</li>` : ''}</ul>`).join('')}<div class="askb"><button type="button" class="btn main" data-act="close">확인</button></div>`, 'small'); $('.main', el).focus(); }
+  } catch { /* 기기 알림이 막혀 있으면 앱 안의 창만 쓴다 */ } finally { busy = false; }
+}
+setInterval(alarm, 15e3); setTimeout(alarm, 3e3);
 watchDrop();
 const actions = { refresh: load, news: openNews, close: closeDialog, login: () => G.login(), demo: startDemo, exitdemo: () => location.reload() };
 document.addEventListener('keydown', e => {

@@ -1,5 +1,5 @@
 // 할 일 한 줄. 할 일 화면과 달력 화면이 함께 쓴다
-import { S, undoJobs, sourceOf, setDone, writesDone, today, owners, catOf, colorFor } from '../state.js';
+import { S, undoJobs, sourceOf, setDone, writesDone, today, owners, catOf, deptsOf, colorFor } from '../state.js';
 import { addDays, weekday, fromISO, dayDiff, time12, span12 } from '../core.js';
 import { esc, toast } from '../ui.js';
 import { split, join, readRoll, writeRoll, freshRoll, infoOf, actions, pic } from '../info.js';
@@ -9,7 +9,7 @@ export const dayClass = iso => ['sun', '', '', '', '', '', 'sat'][fromISO(iso).g
 const ICON = { cal: 'M2 3.5h12V14H2zM2 6.5h12M5 1.5v3M11 1.5v3', sheet: 'M2 2h12v12H2zM2 6h12M2 10h12M7 2v12' };
 export const srcTag = id => { const s = sourceOf(id); return `<span class="src"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="${ICON[s.kind]}"/></svg>${esc(s.name)}</span>`; };
 // 색의 뜻을 글자로도 적는다. 분류로 볼 때는 분류와 담당을 함께
-const tag = g => esc([S.by === 'cat' && catOf(g), owners(g).join(', ')].filter(Boolean).join(' / '));
+const tag = g => esc([S.by === 'cat' && catOf(g), S.by === 'dept' && deptsOf(g).join(', '), owners(g).join(', ')].filter(Boolean).join(' / '));
 export const clock = g => g.time ? span12(g.time, g.end) : g.timeText;
 
 // 언제인지. short: 날짜가 제목에 이미 있어 시간만 적으면 될 때. 늦은 일은 색뿐 아니라 글자로도 적는다
@@ -36,7 +36,7 @@ export function row(g, short) {
 // 지난 일을 새로 쓸 때의 내용. 반년이 넘은 일은 올해 같은 주 같은 요일로, 아니면 날짜를 비운다. 회수표는 처음부터 다시 센다
 export function again(g) {
   const m = split(g.memo), r = readRoll(m.roll), far = g.date && dayDiff(g.date, today()) > 180; let date = far ? g.date : ''; while (date && date < today()) date = addDays(date, 364);
-  return { title: g.title, date, time: g.time, end: g.end, owner: g.owner, cat: g.cat, memo: r ? join({ ...m, roll: writeRoll(freshRoll(r.n)) }) : g.memo, done: false };
+  return { title: g.title, date, time: g.time, end: g.end, owner: g.owner, cat: g.cat, dept: g.dept, memo: r ? join({ ...m, roll: writeRoll(freshRoll(r.n)) }) : g.memo, done: false };
 }
 // 저장 알림에 붙이는 ‘되돌리기’
 export const undoAct = (jobs, after) => ({ label: '되돌리기', ms: 12000, run: async () => { toast('되돌리는 중입니다.'); const bad = await undoJobs(jobs); toast(bad.length ? bad.join(' / ') : '방금 저장한 것을 되돌렸습니다.'); if (!bad.length) after?.(); } });

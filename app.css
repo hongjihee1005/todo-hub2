@@ -296,20 +296,31 @@ dialog.small{width:min(27rem,calc(100vw - 32px));margin:auto;border-radius:16px}
 @media (hover:none){:is(.edit .dt,.tp) input::-webkit-calendar-picker-indicator{display:none}}
 /* 아주 좁을 때 */
 @media (max-width:380px){.edit .tp input{width:4.85rem}.tp :is(input,select){font-size:.875rem;padding-inline:2px}.tp select{width:2.7rem!important}.tm,.tp,.ie{gap:2px}.edit .dt input{width:5.9rem;padding-inline:3px}.edit .jump button{padding:0 3px}}
-/* 메뉴: 그림과 이름을 같은 간격으로 한 줄에 */
-.bar{display:flex;flex-wrap:nowrap;gap:2px;padding:4px;background:var(--soft);border-radius:14px;width:fit-content;max-width:100%}.bar button:not([hidden]){display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:2.4rem;padding:0 14px;border-radius:10px;font-size:.9375rem;color:var(--ink);white-space:nowrap;transition:background .12s}.bar button>*{pointer-events:none}.bar .pic{color:var(--sub);width:1.25rem;height:1.25rem;stroke-width:1.5}.bar button:hover,.bar [aria-expanded=true]{background:var(--bg);box-shadow:0 1px 3px #0001}.foot.bar{margin-top:26px}#far{margin-top:10px}
-.qx.bar button:not([hidden]){padding:0 10px;gap:5px}.qx.bar{margin-top:2px}
+/* 메뉴: 바탕 없이 그림과 이름만. 위의 가는 줄로 묶는다 */
+.bar{display:flex;gap:26px;border-top:1px solid var(--line);padding-top:6px}.bar button:not([hidden]){display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:2.6rem;font-size:.9375rem;color:var(--sub);white-space:nowrap}.bar button>*{pointer-events:none}.bar .pic{width:1.25rem;height:1.25rem;stroke-width:1.5}.bar button:hover,.bar [aria-expanded=true]{color:var(--ink)}.bar [aria-expanded=true]{font-weight:700}.foot.bar{margin-top:26px}#far{margin-top:10px}
+.qx.bar{margin-top:4px}
 .ef .link{gap:6px;text-decoration:none}.ef .link .pic{stroke-width:1.5}.ef .link>*{pointer-events:none}.ef .link:hover{color:var(--ink)}.ef .erase:hover{color:var(--red)}
 .ws .more,.dest summary::after{text-decoration:none!important}.ws .more::after,.dest summary::after{color:var(--sub)}.ws .more::after{content:"⌄";margin-left:3px;transform:translateY(-.18em)}
-/* 주간·월간은 하나로 이어진 전환 단추 */
-.menu .views{position:relative;gap:0;isolation:isolate}.menu .views::before{content:"";position:absolute;z-index:-1;inset:50% 0 auto;height:2.1rem;margin-top:-1.05rem;background:var(--soft);border-radius:10px}.menu .views a:hover{background:none}
-.menu .views .tile{box-shadow:none;width:1.65rem;height:1.65rem;border-radius:8px;font-size:.9375rem;font-weight:500}.menu .views [aria-current] .tile{background:var(--bg);color:var(--ink);font-weight:700;box-shadow:0 1px 3px #0003}.menu .views a{width:2.05rem}
-@media (min-width:961px){.menu .views .tile{display:none}.menu .views em{display:block;padding:0 12px;line-height:1.7rem;border-radius:8px}.menu .views a{width:auto;padding:0 3px}.menu .views [aria-current] em{background:var(--bg);font-weight:700;box-shadow:0 1px 3px #0003}}
-@media (max-width:620px){.menu .views em{display:none}.menu .views a{width:1.9rem}
- .bar{width:100%;border-radius:16px}.bar button:not([hidden]),.qx.bar button:not([hidden]){flex:1 1 0;min-width:0;flex-direction:column;gap:3px;padding:8px 0 7px;font-size:.8125rem;line-height:1.2}.bar .pic{width:1.35rem;height:1.35rem}
- .ef:not(.ask){gap:4px 0;justify-content:space-between}.ef .link{font-size:.9375rem;padding:0 4px}}
-:root[data-theme=dark] .bar button:hover{box-shadow:none}
+/* 고른 것은 어디서나 굵은 글자와 밑줄로 나타낸다 */
+.menu .views .tile{display:none}.menu .views em{display:block;font-size:.9375rem}.menu .views a{width:auto;padding:0 8px}.menu .views a:hover{background:none}.menu .views [aria-current] em{font-weight:700}.menu .views em{padding:3px 0}
+.menu .views [aria-current] em{border-bottom:2px solid var(--ink);padding-bottom:1px}
+.seg{background:none;padding:0;gap:18px;border-radius:0}.seg :is(button,a){padding:0 1px;border-radius:0}.seg :is([aria-pressed=true],[aria-current]){background:none;box-shadow:inset 0 -2px var(--ink)}
+.chip,.step .now,#late,#soon{background:none!important;padding:0 6px;border-radius:0}.chip:hover,.step .now:hover,#soon:hover,#late:hover{text-decoration:underline;text-underline-offset:5px}
+.edit .fr button{border-radius:6px}.edit .ws .who,.edit .ws .who:hover{background:none;border-radius:0}.edit .ws .who[aria-pressed=true]{background:none;border-radius:0;box-shadow:inset 0 -2px light-dark(var(--c),color-mix(in srgb,var(--c) 60%,#fff))}.edit .ws.plain .who[aria-pressed=true]{box-shadow:inset 0 -2px var(--ink)}
+/* 부서 목록 고치기 */
+#e-depts{flex:1 0 100%}.dlist{list-style:none;margin:6px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(11rem,1fr));gap:2px 20px}.dlist li{display:flex;align-items:center;gap:4px;border-bottom:1px solid var(--line)}.dlist input,.edit .fr .dlist input{flex:1;min-width:0;width:100%;margin:0;border:0;background:none;border-radius:0;padding:0 2px;min-height:2.6rem}.dlist .btn,.edit .fr .dlist .btn{flex:none;background:none;min-height:2.6rem;padding:0 6px;font-weight:700;color:var(--ink)}.dnote{margin:8px 0 0}.dnote:empty{display:none}.dnote .link{min-height:0;color:var(--ink)}
+.ways{margin-left:2rem}.check small{display:block;color:var(--sub);font-size:.875rem;font-weight:400}#remind .check{align-items:flex-start}
+@media (max-width:620px){.menu .views em{font-size:.875rem;letter-spacing:-.03em}.menu .views a{width:auto;padding:0 4px}
+ .bar{gap:0}.bar button:not([hidden]){flex:1 1 0;min-width:0;flex-direction:column;gap:3px;padding:8px 0 4px;font-size:.8125rem;line-height:1.2}.bar .pic{width:1.35rem;height:1.35rem}
+ .ef:not(.ask){gap:4px 0;justify-content:space-between}.ef .link{font-size:.9375rem;padding:0 4px}.dlist{grid-template-columns:repeat(2,minmax(0,1fr));gap:2px 14px}}
 .tp input{text-align:left!important}.tp input::-webkit-datetime-edit,.tp input::-webkit-datetime-edit-fields-wrapper{padding:0}.edit .tp input{padding-inline:8px;font-size:.9375rem}.tp input::-webkit-calendar-picker-indicator{margin-left:2px}
-@media (min-width:621px){.qx.bar{width:100%}.qx.bar button:not([hidden]){flex:1 1 0;flex-direction:column;gap:3px;padding:7px 0 6px;font-size:.8125rem;line-height:1.2}}
 @media (max-width:620px){.edit .tp input{padding-inline:5px;letter-spacing:-.02em}.edit .tp input::-webkit-datetime-edit-ampm-field{padding:0}}
 @media (max-width:380px){.edit .tp input{font-size:.875rem;padding-inline:4px;letter-spacing:-.04em}}
+@media (min-width:621px){.qx.bar{gap:0}.qx.bar button:not([hidden]){flex:1 1 0;flex-direction:column;gap:3px;padding:7px 0 2px;font-size:.8125rem;line-height:1.2}}
+.read .dept:not(.all) .who:nth-of-type(n+4):not([aria-pressed=true]){display:none}.read .dept:not(.all):has(.who:nth-of-type(n+4)) .more{display:inline-flex;align-items:center}
+@media (max-width:620px){.edit [data-k=dept]:not(.all) .who:nth-of-type(n+4):not([aria-pressed=true]),.edit [data-k=dept]:not(.all):has(.who:nth-of-type(n+4)) .own-in{display:none}.edit [data-k=dept]:not(.all):has(.who:nth-of-type(n+4)) .more{display:inline-flex;align-items:center}#day .mh:has(.chip:not([hidden])) #late{display:none}}
+.dnote .link{padding:0!important}
+.read .dept:not(.all){flex-wrap:nowrap;min-width:0}.read .dept:not(.all) .who{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.read .dept:not(.all) :is(small,.more){flex:none}
+#remind .check{min-height:0;padding:9px 0;margin:0}#remind .ways{margin:0 0 0 2rem}#remind .sub{margin-bottom:6px}
+.read .dept:not(.all){column-gap:11px}.read .dept:not(.all) .who{min-width:3.05em;padding:0}.edit .ws[data-k=dept]{gap:2px}.edit .ws[data-k=dept] .who{padding:0 7px}
+:root:is([data-size=l],[data-size=xl]) .read .dept:not(.all){flex-wrap:wrap}@media (max-width:350px){.read .dept:not(.all){flex-wrap:wrap}}

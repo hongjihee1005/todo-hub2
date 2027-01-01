@@ -16,7 +16,7 @@ export const S = {
   items: [], groups: [], errors: [], loading: false, at: null, needLogin: false,
   from: C.addDays(today(), -31), to: C.addDays(today(), 93),
   view: 'week', by: store.get('by', 'owner'), month: today().slice(0, 7), calDay: today(),
-  q: '', done: false, who: store.get('who', store.get('mineOnly') ? store.get('myName', '') : ''), colors: store.get('colors', {}), far: false, full: false, fold: store.get('fold', true), marks: {}, pend: {}, site: [], siteOff: store.get('siteOff', []), news: store.get('news', []), trash: store.get('trash', []), span: null,
+  q: '', done: false, who: store.get('who', store.get('mineOnly') ? store.get('myName', '') : ''), colors: store.get('colors', {}), far: false, full: false, fold: store.get('fold', true), marks: {}, pend: {}, site: [], siteOff: store.get('siteOff', []), depts: store.get('depts', { add: [], off: [] }), news: store.get('news', []), trash: store.get('trash', []), span: null,
 };
 const quiet = new Set(); // 방금 이 앱에서 바꾼 곳. 내가 바꾼 것은 ‘바뀐 일’로 알리지 않는다
 S.marks = store.get('marks', {}); S.pend = store.get('pend', {});
@@ -36,18 +36,36 @@ export const people = () => { const me = myName(), s = sorted([...S.groups.flatM
 export const cats = () => sorted(S.groups.map(g => g.cat).filter(Boolean));
 export const catOf = g => g.cat || sourceOf((g.items.find(i => i.kind === 'sheet') || g.items[0]).src).name;
 export const allCats = () => sorted([...cats(), ...S.groups.map(catOf)]);
-export const names = () => S.by === 'cat' ? allCats() : people();
-export const keysOf = g => S.by === 'cat' ? [catOf(g)] : owners(g);
+// 부서: 할 일에 적힌 이름과 직접 추가한 이름(add)을 합치고, 목록에서 지운 이름(off)은 뺀다
+export const deptsOf = g => (g.dept || '').split(/\s*[,/·]\s*/).filter(Boolean);
+export const allDepts = () => sorted(S.groups.flatMap(deptsOf));
+export const depts = () => sorted([...S.depts.add, ...allDepts()]).filter(n => !S.depts.off.includes(n));
+const keepDepts = (add, off) => { S.depts = { add, off }; persist('depts', S.depts); };
+const without = (xs, n) => xs.filter(x => x !== n);
+export const addDept = n => keepDepts([...without(S.depts.add, n), n], without(S.depts.off, n));
+export const dropDept = n => keepDepts(without(S.depts.add, n), [...without(S.depts.off, n), n]);
+export function renameDept(was, now) { const c = S.colors['d:' + was]; dropDept(was); addDept(now); if (c && !S.colors['d:' + now]) setColor(now, c, 'dept'); }
+// 그 부서가 적힌 할 일. 내 캘린더와 ‘내 문서’의 일만 이름을 함께 바꿀 수 있다
+const holdsDept = i => i.kind === 'cal' || S.sheets.find(s => s.id === i.src)?.cols.dept != null, hasDept = (i, n) => deptsOf(i).includes(n);
+export const deptTasks = (n, all) => S.groups.filter(g => g.items.some(i => hasDept(i, n) && (all || (canDelete(i) && holdsDept(i)))));
+export async function renameDeptTasks(was, now) {
+  const errs = [];
+  for (const g of deptTasks(was)) for (const i of g.items.filter(i => hasDept(i, was) && canDelete(i) && holdsDept(i))) { const job = newJob(); await runJob(job, { d: {}, ch: { dept: [...new Set(deptsOf(i).map(x => x === was ? now : x))].join(', ') }, edits: [i] }); errs.push(...Object.values(job.errs).map(m => `‘${g.title}’ ${sourceOf(i.src).name}: ${m}`)); }
+  await load(); return errs;
+}
+export const names = () => S.by === 'cat' ? allCats() : S.by === 'dept' ? allDepts() : people();
+export const keysOf = g => S.by === 'cat' ? [catOf(g)] : S.by === 'dept' ? deptsOf(g) : owners(g);
+const MARK = { cat: 'c:', dept: 'd:' }, groupOf = k => /^[cd]:/.exec(k)?.[0] || '';
 // 처음 보는 이름에는 남는 색을 주고 기억해 두어 나중에 바뀌지 않게 한다. 사람과 분류는 따로 센다
 export function colorOf(name, by = S.by) {
-  const key = (by === 'cat' ? 'c:' : '') + name;
+  const mark = MARK[by] || '', key = mark + name;
   if (!S.colors[key]) {
-    const used = Object.keys(S.colors).filter(k => k.startsWith('c:') === (by === 'cat')).map(k => S.colors[k]), count = c => used.filter(x => x === c).length;
+    const used = Object.keys(S.colors).filter(k => groupOf(k) === mark).map(k => S.colors[k]), count = c => used.filter(x => x === c).length;
     setColor(name, PALETTE.reduce((a, b) => count(b) < count(a) ? b : a), by);
   }
   return S.colors[key];
 }
-export function setColor(name, c, by) { S.colors = { ...S.colors, [(by === 'cat' ? 'c:' : '') + name]: c }; persist('colors', S.colors); }
+export function setColor(name, c, by) { S.colors = { ...S.colors, [(MARK[by] || '') + name]: c }; persist('colors', S.colors); }
 export const colorFor = g => { const k = keysOf(g)[0]; return k ? colorOf(k) : '#77776c'; };
 export const writable = c => ['owner', 'writer'].includes(c.accessRole);
 export const viewCals = () => S.cals.filter(c => S.calPick ? S.calPick.view.includes(c.id) : c.selected || c.primary);
@@ -101,6 +119,8 @@ async function loadBook(ssId, cfgs, fail) {
       if (!c.plan && c.plan !== false && planLayout(rows, t.name)) { Object.assign(c, { plan: {}, on: false }); persist('sheets', S.sheets); }
       if (c.plan) plans.push(c); return !c.plan;
     });
+    // ‘부서’ 칸이 생기기 전에 연결한 시트: 제목 줄에 부서 열이 있으면 한 번 이어 준다
+    for (const [c, , rows] of rest) if (!c.deptSeen && !G.headerChanged(rows, c)) { const at = C.guessCols(rows[c.headerRow - 1]).dept; if (at != null && c.cols.dept == null && !Object.values(c.cols).includes(at)) { c.cols = { ...c.cols, dept: at }; c.header = rows[c.headerRow - 1].map(String); } c.deptSeen = true; persist('sheets', S.sheets); }
     const items = (await Promise.all(plans.map(async c => { const ts = planTabs(info.tabs, c.gid), all = await G.readTabs(ssId, ts.map(t => t.name)); return ts.flatMap((t, i) => planItems(all[i], t.merges, c, t)); }))).flat();
     return items.concat(rest.flatMap(([c, t, rows]) => G.headerChanged(rows, c) ? fail(c.name, new Error('열 구성이 바뀌었습니다. 연결 화면에서 열을 다시 연결해 주세요.')) : C.rowsToItems(rows, t.merges, c)));
   } catch (e) { return cfgs.flatMap(c => fail(c.name, e)); }
@@ -113,7 +133,7 @@ export const covers = (g, day) => !!g.date && (g.date === day || (!!g.until && g
 export function visible(find = S.q) {
   const q = find.trim().toLowerCase();
   return S.groups.filter(g => (S.done || q || !g.done) && (!S.who || keysOf(g).includes(S.who))
-    && (!q || `${g.title} ${g.owner} ${g.cat} ${g.memo} ${g.items.map(i => sourceOf(i.src).name).join(' ')}`.toLowerCase().includes(q)));
+    && (!q || `${g.title} ${g.owner} ${g.cat} ${g.dept || ''} ${g.memo} ${g.items.map(i => sourceOf(i.src).name).join(' ')}`.toLowerCase().includes(q)));
 }
 export const owners = g => g.owner.split(/\s*[,/·]\s*/).filter(Boolean);
 export const byTime = (a, b) => a.time.localeCompare(b.time) || a.title.localeCompare(b.title);
@@ -147,7 +167,7 @@ export function validate(d, hasCal) {
   return d.repeat ? repeatError(d.date, d.repeat) : '';
 }
 // 적었지만 그 시트에 열이 없어 저장되지 않을 내용을 미리 알린다
-const LABEL = { date: '날짜', time: '시간', owner: '담당', cat: '분류', memo: '메모' };
+const LABEL = { date: '날짜', time: '시간', owner: '담당', cat: '분류', dept: '부서', memo: '메모' };
 export const lostNote = (to, ds) => to.filter(t => t.kind === 'sheet').map(t => [t.name, Object.keys(LABEL).filter(k => t.cfg.cols[k] == null && ds.some(d => d[k]))]).filter(([, ks]) => ks.length)
   .map(([n, ks]) => `‘${n}’ 시트에는 ${ks.map(k => LABEL[k]).join(', ')} 열이 없어 그 내용은 저장되지 않습니다.${ks.includes('memo') ? ' 장소, 전화, 링크, 파일 주소는 메모 열에 함께 저장됩니다.' : ''}`).join(' ');
 // 파일 주소는 메모에 적으므로, 메모를 적을 곳이 하나라도 있어야 올린다
@@ -184,7 +204,7 @@ export async function removeTask(items, series, g) {
   for (const [src, xs] of books) await run(src, () => G.deleteRows(S.sheets.find(s => s.id === src), xs));
   undos.forEach(([src]) => quiet.add(src));
   // 나중에 다시 쓸 수 있게 이 기기에 내용을 남긴다
-  const kept = undos.length && g && { title: g.title, date: g.date, time: g.time, end: g.end, owner: g.owner, cat: g.cat, memo: g.memo, where: undos.map(([s]) => sourceOf(s).name), at: Date.now() }, setTrash = xs => { S.trash = xs; persist('trash', xs); };
+  const kept = undos.length && g && { title: g.title, date: g.date, time: g.time, end: g.end, owner: g.owner, cat: g.cat, dept: g.dept, memo: g.memo, where: undos.map(([s]) => sourceOf(s).name), at: Date.now() }, setTrash = xs => { S.trash = xs; persist('trash', xs); };
   if (kept) setTrash([kept, ...S.trash].slice(0, 20));
   await load();
   return { errs, undo: undos.length ? async () => { const bad = await undoAll(undos); if (!bad.length) setTrash(S.trash.filter(x => x !== kept)); return bad; } : null };
