@@ -6,6 +6,9 @@ import { list, block, md, dateText, dayClass } from './rows.js';
 import { quickAt } from './quick.js';
 import { miniCal } from './minical.js';
 
+// 접어 둔 오늘은 아래 목록(밀린 일, 오늘, 내일)이 바로 이어지므로 위에 따로 쓰지 않는다
+export const dayShown = () => !(S.fold && !S.full && S.calDay === today());
+export const openTimes = () => { S.full = !S.timed; S.fold = false; persist('fold', false); changed(); scrollTo(0, 0); $('#ttbtn button:not([hidden])')?.focus({ preventScroll: true }); };
 const H = 3.3; // 한 시간의 높이(rem)
 const min = t => +t.slice(0, 2) * 60 + +t.slice(3);
 function go(d, focus) { S.calDay = d; S.month = d.slice(0, 7); changed(); ensureRange(addDays(d, -7), addDays(d, 8)); if (focus) $(`#strip [data-day="${d}"]`)?.focus(); }
@@ -25,9 +28,9 @@ export function mountDay(root) {
   $('#strip').onkeydown = e => { const n = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (n) { e.preventDefault(); go(addDays(S.calDay, n), true); } };
   $('#tt').onclick = e => { const h = e.target.dataset.hour; if (h) quickAt(time12(h.padStart(2, '0') + ':00')); };
   // 시간표는 세 단계: 접음(목록만) / 일이 있는 시간대만 / 하루 전체. 접어 둔 것은 다음에 열어도 그대로다
-  const size = (full, fold) => { S.full = full; S.fold = fold; persist('fold', fold); drawDay(); (document.activeElement?.closest('#ttbtn') && !document.activeElement.hidden) || $('#ttbtn button:not([hidden])').focus({ preventScroll: true }); };
+  const size = (full, fold) => { S.full = full; S.fold = fold; persist('fold', fold); changed(); (document.activeElement?.closest('#ttbtn') && !document.activeElement.hidden) || (S.fold && !S.full ? $('[data-tt]') : $('#ttbtn button:not([hidden])'))?.focus({ preventScroll: true }); };
   $('#full').onclick = () => size(!(S.fold && S.timed), false);
-  $('#less').onclick = () => size(false, S.full ? S.fold : true);
+  $('#less').onclick = () => size(false, S.full && S.timed ? S.fold : true);
   $('#late').onclick = () => $('.p-past')?.scrollIntoView({ block: 'start' });
 }
 // 겹치는 일은 옆으로 나란히 놓는다
@@ -52,11 +55,12 @@ export function drawDay() {
   const now = new Date(), nowMin = now.getHours() * 60 + now.getMinutes();
   // 오늘은 지난 시간을 감춘다. 끝내지 않은 일이 있으면 그 시간부터 보인다. 완료 표시를 할 수 없는 일정은 지나면 끝난 것으로 본다. '완료한 일도 보기'를 켜면 모두 보인다
   const trim = d === t && !S.done, remain = every.filter(x => !trim || x.to > nowMin || (x.g.canDone && !x.g.done)), xs = folded ? [] : remain;
-  $('#untimed').innerHTML = (rest.length ? list(rest, true) : '') + (rest.length || xs.length ? '' : `<p class="none">${on.length || S.groups.some(g => g.done && covers(g, d)) ? '남은 일이 없습니다.' : '이날은 비어 있습니다.'}</p>`);
+  $('#untimed').innerHTML = !dayShown() ? '' : (rest.length ? list(rest, true) : '') + (rest.length || xs.length ? '' : `<p class="none">${on.length || S.groups.some(g => g.done && covers(g, d)) ? '남은 일이 없습니다.' : '이날은 비어 있습니다.'}</p>`);
   const hs = [...xs.map(x => Math.floor(x.from / 60)), ...(S.full ? [trim ? now.getHours() : 8, ...(d === t ? [now.getHours()] : [])] : [])], he = [...xs.map(x => Math.ceil(x.to / 60)), ...(S.full ? [19, ...(d === t ? [now.getHours() + 1] : [])] : [])];
   const a = Math.min(...hs), z = Math.max(...he), y = m => ((m / 60 - a) * H).toFixed(3) + 'rem';
   // 평소에는 일이 있는 시간대만 보여 아래 목록이 멀어지지 않게 한다
   S.timed = remain.length; $('#less').hidden = !S.full && !xs.length; $('#full').hidden = S.full; $('#full').textContent = xs.length ? (trim ? '남은 시간 모두 보기' : '하루 시간 모두 보기') : '시간표 펼치기';
+  $('#ttbtn').hidden = folded; $('#day').classList.toggle('bare', !dayShown());
   // 마지막 칸은 일이 끝나는 곳까지만 그려, 아래 버튼과의 사이가 비지 않게 한다
   const nowIn = d === t && nowMin >= a * 60 && nowMin <= z * 60, end = Math.max(...xs.map(x => x.to), nowIn ? nowMin : 0), last = Math.min(H, Math.max(1.5, (end / 60 - z + 1) * H));
   $('#tt').innerHTML = !hs.length ? '' : Array.from({ length: z - a }, (_, i) => `<div class="hr" style="height:${i === z - a - 1 ? last.toFixed(3) : H}rem"><span ${nowIn && Math.abs(nowMin - (a + i) * 60) < 20 ? 'class="off"' : ''}>${time12(String(a + i).padStart(2, '0') + ':00')}</span><button data-hour="${a + i}" tabindex="-1" aria-label="${time12(String(a + i).padStart(2, '0') + ':00')}에 할 일 입력"></button></div>`).join('')

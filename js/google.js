@@ -93,6 +93,10 @@ export async function patchEvent(calId, item, ch) {
   if (Object.keys(b).length) await call('PATCH', `${CAL}/calendars/${encodeURIComponent(calId)}/events/${encodeURIComponent(item.eventId)}`, b);
 }
 
+export async function deleteEvent(calId, item) {
+  try { await call('DELETE', `${CAL}/calendars/${encodeURIComponent(calId)}/events/${encodeURIComponent(item.eventId)}`); } catch (e) { if (e.status !== 404 && e.status !== 410) throw e; }
+}
+
 // 완료 체크 기록: 내 캘린더의 2000년 1월 1일 일정 하나에 앱 전용 값으로 둔다. 번호가 정해져 있어 어느 기기에서나 찾는다
 const MARKS = CAL + '/calendars/primary/events', MARK_ID = 'todohubmarks';
 export async function readMarks() {
@@ -139,6 +143,12 @@ export async function appendRow(cfg, f, retry) {
   if (dim) await call('POST', `${SHEETS}/${cfg.ssId}:batchUpdate`, { requests: [dim] });
   const cells = FIELDS.filter(k => cfg.cols[k] != null).map(k => [k, cellValue(k, k === 'status' ? f.done : f[k], cfg, rows)]).filter(([, v]) => v !== '');
   await write(cfg, tab, row, cells);
+}
+export async function deleteRow(cfg, item) {
+  const { tab, rows } = await fresh(cfg), row = locateRow(rows, item, cfg.cols, cfg.headerRow);
+  if (!row) throw new Error('그 사이 시트 내용이 바뀌어 지우지 않았습니다. 새로고침 후 다시 해 주세요.');
+  if (tab.merges.some(m => m.endRowIndex - m.startRowIndex > 1 && m.startRowIndex < row && row <= m.endRowIndex)) throw new Error('여러 행이 병합된 칸이 있어 시트에서 직접 지워야 합니다.');
+  await call('POST', `${SHEETS}/${cfg.ssId}:batchUpdate`, { requests: [{ deleteDimension: { range: { sheetId: cfg.gid, dimension: 'ROWS', startIndex: row - 1, endIndex: row } } }] });
 }
 export async function patchRow(cfg, item, ch) {
   const { tab, rows } = await fresh(cfg);

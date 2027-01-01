@@ -9,7 +9,7 @@ import { miniCal } from './minical.js';
 // cal을 주면 그 자리에 날짜를 고르는 작은 달력을 그린다
 export function makeEntry({ input, out, day, places, cal }) {
   let half = null, who = null, cat = null, date = ''; // 손으로 고른 값. 비우면 자동
-  out.innerHTML = '<span class="rd" aria-live="polite"></span><span class="ap"></span><span class="ws" data-k="owner" role="group" aria-label="담당 고르기"></span><span class="ws" data-k="cat" role="group" aria-label="분류 고르기"></span>';
+  out.innerHTML = '<span class="rd" aria-live="polite"></span><span class="ap"></span><span class="ws" data-k="owner" role="group" aria-label="담당 고르기"></span><span class="ws cat" data-k="cat" role="group" aria-label="분류 고르기"></span>';
   const read = () => {
     let p = parseQuick(input.value, today());
     if (p.guess && half && (p.time >= '12:00' ? 'pm' : 'am') !== half) p = flipHalfDay(p);
@@ -22,6 +22,7 @@ export function makeEntry({ input, out, day, places, cal }) {
     const d = read(), pm = d.time >= '12:00'; mini?.draw(d.date);
     $('.rd', out).textContent = [dateText(d.date), d.time && span12(d.time, d.end), d.owner, d.cat].filter(Boolean).join(', ') + ` / ${places()}곳에 저장`;
     $('.ap', out).innerHTML = d.guess ? `<span class="seg" role="group" aria-label="오전 오후">${[['am', '오전', !pm], ['pm', '오후', pm]].map(([k, n, on]) => `<button type="button" data-half="${k}" aria-pressed="${on}">${n}</button>`).join('')}</span><small>${half ? '' : '맞는지 골라 주세요'}</small>` : '';
+    $('.cat', out).classList.toggle('plain', S.by !== 'cat');
     const pick = (k, name, all, now) => { $(`[data-k=${k}]`, out).innerHTML = `<small>${name}</small>` + all.slice(0, 12).map(n => `<button type="button" class="who" data-pick="${esc(n)}" style="--c:${colorOf(n, k)}" aria-pressed="${now.includes(n)}">${esc(n)}</button>`).join('') + (k === 'cat' ? '<small>새 분류는 #이름</small>' : ''); };
     pick('owner', '담당', people(), d.owner.split(/\s*[,/·]\s*/)); pick('cat', '분류', cats(), [d.cat]);
   };

@@ -12,7 +12,7 @@ export const chosen = () => targets().filter(t => picked.has(t.id));
 
 export function mountQuick(root) {
   root.innerHTML = `<form id="qform" autocomplete="off"><div class="qline"><input id="quick" maxlength="500" aria-label="할 일 입력. 날짜, 시간, 담당을 함께 적을 수 있습니다"><button type="button" id="qfile" aria-label="공문·PDF·사진에서 할 일 만들기" title="공문·PDF·사진에서 할 일 만들기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13.5 3H6.5v18h11V7zM13.5 3v4h4M12 17.5V11M9 13.8l3-3 3 3"/></svg></button><button id="qsave">추가</button></div><button type="button" id="qclose" aria-label="입력 닫기" title="닫기">✕</button><div class="qopen"><div id="qcal" class="cal" role="group" aria-label="날짜 고르기"></div>
-    <div class="qside"><div id="qread" class="read"></div><div class="qx"><button type="button" class="link" id="qplaces" aria-expanded="false" aria-controls="qto">저장할 곳 바꾸기</button><button type="button" id="qmore" class="link">자세히 쓰기</button><button type="button" id="qimp" class="link">파일·사진에서 가져오기</button></div><div id="qto" role="group" aria-label="저장할 곳" hidden></div></div></div></form>`;
+    <div class="qside"><div id="qread" class="read"></div><div class="qx"><button type="button" class="link" id="qplaces" aria-expanded="false" aria-controls="qto">저장할 곳 바꾸기</button><button type="button" id="qmore" class="link">자세히 쓰기</button><button type="button" id="qimp" class="link">파일·사진에서 가져오기</button><button type="button" id="qcam" class="link">사진 찍기</button></div><div id="qto" role="group" aria-label="저장할 곳" hidden></div></div></div></form>`;
   entry = makeEntry({ input: $('#quick'), out: $('#qread'), cal: $('#qcal'), day, places: () => chosen().length }); sig = '';
   // 쓸 때만 펼친다. 쓰던 글이 있으면 접지 않고, 누르던 것이 밀리지 않게 클릭이 끝난 뒤 접는다
   for (const ev of ['focusin', 'input', 'click']) $('#qform').addEventListener(ev, () => setOpen(true));
@@ -20,6 +20,7 @@ export function mountQuick(root) {
   $('#qform').onkeydown = e => { if (e.key === 'Escape') { setOpen(false); $('#quick').blur(); } };
   $('#qclose').onclick = e => { e.stopPropagation(); setOpen(false); };
   for (const id of ['#qfile', '#qimp']) $(id).onclick = e => { e.stopPropagation(); setOpen(false); openImporter({ picked: chosen().map(t => t.id) }); };
+  $('#qcam').onclick = e => { e.stopPropagation(); setOpen(false); openImporter({ picked: chosen().map(t => t.id) }); $('#i-cam').click(); };
   $('#qfile').onmousedown = e => e.preventDefault(); // 누르는 순간 입력창이 펼쳐져 단추가 밀리지 않게
   $('#qmore').onclick = () => openEditor({ draft: entry.read(), picked: chosen().map(t => t.id), onSaved: entry.clear });
   $('#qto').onclick = e => { const b = e.target.closest('button'); if (!b) return; const id = b.dataset.to; picked.has(id) ? picked.delete(id) : picked.add(id); drawTargets(); entry.draw(); };

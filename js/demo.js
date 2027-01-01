@@ -42,13 +42,14 @@ export async function demoTransport(method, url, body) {
     if (method === 'GET') { const a = new Date(u.searchParams.get('timeMin')), b = new Date(u.searchParams.get('timeMax')); const t = x => new Date(x.dateTime || x.date + 'T00:00:00'); return ok({ items: list.filter(e => t(e.end) > a && t(e.start) < b) }); }
     if (method === 'POST') { if (list.some(e => e.id === body.id)) return err(409, 'exists'); list.push(structuredClone(body)); return ok(body); }
     const e = list.find(e => e.id === m[2]); if (!e) return err(404, '');
+    if (method === 'DELETE') { list.splice(list.indexOf(e), 1); return { status: 204, data: null }; }
     for (const k of ['start', 'end']) if (body[k]) body[k] = Object.fromEntries(Object.entries(body[k]).filter(([, v]) => v !== null));
     return ok(Object.assign(e, structuredClone(body)));
   }
   m = p.match(/\/spreadsheets\/([^/:]+)(.*)$/); const b = books[m[1]]; if (!b) return err(404, '');
   if (method === 'GET' && !m[2]) return ok({ properties: { title: b.title }, sheets: [{ properties: { sheetId: b.gid, title: b.tab, gridProperties: { rowCount: 100 } }, merges: b.merges }] });
   if (m[2] === '/values:batchGet') return ok({ valueRanges: u.searchParams.getAll('ranges').map(() => ({ values: b.rows })) });
-  if (m[2] === ':batchUpdate') { for (const r of body.requests) if (r.insertDimension) b.rows.splice(r.insertDimension.range.startIndex, 0, []); return ok({}); }
+  if (m[2] === ':batchUpdate') { for (const r of body.requests) if (r.insertDimension) b.rows.splice(r.insertDimension.range.startIndex, 0, []); else if (r.deleteDimension) b.rows.splice(r.deleteDimension.range.startIndex, 1); return ok({}); }
   if (m[2] === '/values:batchUpdate') {
     for (const d of body.data) {
       const [, col, row] = d.range.match(/!([A-Z]+)(\d+)$/); const c = [...col].reduce((n, ch) => n * 26 + ch.charCodeAt(0) - 64, 0) - 1;

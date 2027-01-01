@@ -10,12 +10,13 @@ import { makeLink } from '../setup-link.js';
 import { planLayout, planItems, planTabs } from '../plan.js';
 const ROLE = { title: '할 일', date: '날짜', time: '시간', owner: '담당', status: '완료 표시', memo: '메모', cat: '분류' };
 
-const palette = (by, title, sub, all) => `<section><h2>${title}</h2><p class="sub">${sub}</p><ul class="pal" data-by="${by}">${all.map(n => `<li><span class="own" style="--c:${colorOf(n, by)}">${esc(n)}</span><span role="group" aria-label="${esc(n)} 색">${PALETTE.map((c, i) => `<button class="swb" data-name="${esc(n)}" data-color="${c}" style="--c:${c}" aria-label="색 ${i + 1}" aria-pressed="${colorOf(n, by) === c}"></button>`).join('')}</span></li>`).join('') || '<li class="none">할 일을 불러오면 나옵니다.</li>'}</ul></section>`;
+let tone = ''; // 색 목록을 펼쳐 둔 이름
+const palette = (by, title, sub, all) => `<section><h2>${title}</h2><p class="sub">${sub}</p><ul class="pal" data-by="${by}">${all.map(n => `<li><details ${tone === by + n ? 'open' : ''}><summary data-tone="${esc(by + n)}"><span class="own" style="--c:${colorOf(n, by)}">${esc(n)}</span><small>색 바꾸기</small></summary><span role="group" aria-label="${esc(n)} 색">${PALETTE.map((c, i) => `<button class="swb" data-name="${esc(n)}" data-color="${c}" style="--c:${c}" aria-label="색 ${i + 1}" aria-pressed="${colorOf(n, by) === c}"></button>`).join('')}</span></details></li>`).join('') || '<li class="none">할 일을 불러오면 나옵니다.</li>'}</ul></section>`;
 
 export function mountConnect(root) { root.innerHTML = '<div id="connect"></div>'; drawConnect(); }
 export function drawConnect() {
   const el = $('#connect'); if (el.contains(document.activeElement) && document.activeElement.id === 'myname') return;
-  el.innerHTML = `${S.demo ? '<p class="demo">지금은 예시 데이터입니다. 여기서 쓴 내용은 실제 시트와 캘린더에 저장되지 않습니다.</p>' : ''}<section><h2>스프레드시트</h2><p class="sub">‘기본 저장’을 켜 두면 새 할 일을 쓸 때 미리 선택됩니다. ‘내 문서’를 켜면 체크할 때 그 시트에도 완료로 적고, 끄면 앱에서만 없앱니다.</p>
+  el.innerHTML = `${S.demo ? '<p class="demo">지금은 예시 데이터입니다. 여기서 쓴 내용은 실제 시트와 캘린더에 저장되지 않습니다.</p>' : ''}<section><h2>글자 크기</h2><div class="seg" id="size" role="group" aria-label="글자 크기">${[['', '보통'], ['l', '크게'], ['xl', '아주 크게']].map(([k, n]) => `<button data-v="${k}" aria-pressed="${(store.get('size') || '') === k}">${n}</button>`).join('')}</div></section><section><h2>스프레드시트</h2><p class="sub">‘기본 저장’을 켜 두면 새 할 일을 쓸 때 미리 선택됩니다. ‘내 문서’를 켜면 체크할 때 그 시트에도 완료로 적고, 끄면 앱에서만 없앱니다.</p>
      <ul class="conn">${S.sheets.map(s => `<li><div><b>${srcTag(s.id)}</b><small>${s.plan ? '월별 계획표, 보기 전용' : C.FIELDS.filter(f => s.cols[f] != null).map(f => `${ROLE[f]} ${C.colLetter(s.cols[f])}열`).join(', ')}</small></div>
        ${s.plan ? '' : `<label class="check"><input type="checkbox" data-on="${esc(s.id)}" ${s.on ? 'checked' : ''}><span>기본 저장</span></label>${s.cols.status != null ? `<label class="check"><input type="checkbox" data-mine="${esc(s.id)}" ${s.mine ? 'checked' : ''}><span>내 문서</span></label>` : ''}`}<button class="btn" data-edit="${esc(s.id)}">열 연결</button><button class="btn del" data-del="${esc(s.id)}">연결 해제</button></li>`).join('') || '<li><p class="none">아직 연결한 시트가 없습니다.</p></li>'}</ul>
      <form id="addsheet" autocomplete="off"><label for="ssurl">시트 추가</label><div class="line"><input id="ssurl" placeholder="연결할 탭을 연 뒤 주소창의 주소를 붙여 넣으세요"><button class="btn main">연결</button></div><p class="msg bad" role="alert"></p></form></section>
@@ -23,10 +24,9 @@ export function drawConnect() {
      <label class="check"><input type="checkbox" data-view="${esc(c.id)}" ${viewCals().includes(c) ? 'checked' : ''}><span>보기</span></label>${writable(c) ? `<label class="check"><input type="checkbox" data-calon="${esc(c.id)}" ${calDefault(c) ? 'checked' : ''}><span>기본 저장</span></label>` : ''}</li>`).join('') || '<li><p class="none">로그인하면 캘린더 목록이 나옵니다.</p></li>'}</ul></section>
    ${S.site.length ? `<section><h2>초등교사 홍지희 사이트</h2><p class="sub">사이트의 업무 화면이 이 브라우저에 읽어 둔 일정을 보기 전용으로 가져옵니다. 새 일정은 사이트의 업무 화면을 열면 들어옵니다.</p><ul class="conn">${S.site.map(s => `<li><div><b>${srcTag(s.id)}</b><small>${s.items.length}개${s.at ? `, ${new Date(s.at).toLocaleString('ko-KR', { month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit' })}에 읽음` : ''}</small></div><label class="check"><input type="checkbox" data-site="${esc(s.id)}" ${S.siteOff.includes(s.id) ? '' : 'checked'}><span>보기</span></label></li>`).join('')}</ul></section>` : ''}
    <section><h2>내 이름</h2><p class="sub">담당 칸에 자동으로 들어가고, 담당 목록에서 맨 위에 나옵니다.</p><input id="myname" aria-label="내 이름" value="${esc(myName())}"></section>
-   ${palette('owner', '담당자 색', '자동으로 서로 다른 색을 줍니다. 마음에 드는 색을 눌러 바꾸세요.', people())}
+   ${palette('owner', '담당자 색', '자동으로 서로 다른 색을 줍니다. 이름을 누르면 바꿀 수 있습니다.', people())}
    ${palette('cat', '분류 색', '시트에 ‘분류’ 열이 있으면 그 값으로, 없으면 시트나 캘린더 이름으로 나눕니다.', allCats())}
    <section><h2>로고</h2><p class="sub">‘T할일모아’ 글자 옆에 나옵니다. 고른 이미지는 이 기기에만 저장됩니다.</p><div class="logos"><label class="btn" for="logofile">이미지 고르기</label><input type="file" id="logofile" accept="image/*">${hasLogo() ? '<button class="link" id="logodel">기본 로고로</button>' : ''}</div></section>
-   <section><h2>글자 크기</h2><div class="seg" id="size" role="group" aria-label="글자 크기">${[['', '보통'], ['l', '크게'], ['xl', '아주 크게']].map(([k, n]) => `<button data-v="${k}" aria-pressed="${(store.get('size') || '') === k}">${n}</button>`).join('')}</div></section>
    <section><h2>동료나 다른 기기에 설정 보내기</h2><p class="sub">링크에는 시트 주소와 열 연결만 들어 있고 할 일 내용은 없습니다. 받는 사람도 그 시트를 공유받은 상태여야 합니다.</p>
      <button class="btn" id="share" ${S.sheets.length && !S.demo ? '' : 'disabled'}>설정 링크 복사</button>${S.demo ? '<p class="sub">예시 화면에서는 보낼 수 없습니다.</p>' : ''}</section>
    <section><h2>단축키</h2><p class="sub">N 새 할 일, / 찾기, ↑ ↓ 목록 이동, Enter 열기</p></section>
@@ -47,6 +47,7 @@ export function drawConnect() {
     if (!p) return void (m.textContent = '구글 스프레드시트 주소가 아닙니다. docs.google.com/spreadsheets로 시작하는지 확인해 주세요.');
     m.textContent = ''; b.disabled = true; try { await mapping(p.ssId, p.gid); } catch (x) { m.textContent = x.message; } b.disabled = false;
   };
+  $$('.pal details', el).forEach(d => d.ontoggle = () => { const k = $('summary', d).dataset.tone; if (d.open) tone = k; else if (tone === k) tone = ''; });
   $$('.pal', el).forEach(p => p.onclick = e => { const { name, color } = e.target.dataset; if (color) { setColor(name, color, p.dataset.by); changed(); $$(`.pal[data-by=${p.dataset.by}] .swb`).find(b => b.dataset.name === name && b.dataset.color === color)?.focus(); } });
   $('#logofile').onchange = async e => { const f = e.target.files[0]; if (!f) return; try { await saveLogo(f); toast('로고를 바꿨습니다.'); drawConnect(); } catch (x) { toast(x.message); e.target.value = ''; } };
   if ($('#logodel')) $('#logodel').onclick = () => { clearLogo(); drawConnect(); };

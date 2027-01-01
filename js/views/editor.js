@@ -1,27 +1,30 @@
 // 자세히 입력·수정 창
 import { addDays, fromISO, weekday } from '../core.js';
-import { S, today, people, cats, colorOf, targets, sourceOf, newJob, runJob, validate, load, changed, lostNote } from '../state.js';
+import { S, today, people, cats, colorOf, targets, sourceOf, newJob, runJob, validate, load, changed, lostNote, canDelete, removeTask } from '../state.js';
 import { $, $$, esc, toast, openDialog, closeDialog } from '../ui.js';
+import { INFO, pic, split, join, findPhone, safeUrl } from '../info.js';
 import { srcTag } from './rows.js';
 const KEYS = ['title', 'date', 'time', 'end', 'owner', 'cat', 'memo'];
 
 const holdsCat = i => i.kind === 'cal' || S.sheets.find(s => s.id === i.src)?.cols.cat != null;
 // g: 고칠 할 일(없으면 새로 입력) / job: 일부 실패한 저장을 이어서 할 때
 export function openEditor({ g, draft, picked = [], job = newJob(), onSaved = () => {} }) {
-  const v = g || draft, ts = targets().filter(t => !g?.items.some(i => i.src === t.id)), merged = g?.items.some(i => i.dateMerged);
+  const v = g || draft, had = split(v.memo), ts = targets().filter(t => !g?.items.some(i => i.src === t.id)), merged = g?.items.some(i => i.dateMerged);
   const st = id => `<i data-st="${esc(id)}"></i>`;
   // 이름표를 눌러 고르고, 목록에 없는 이름은 '직접 쓰기'로 적는다
-  const picks = (k, name, all) => `<div class="fr" role="group" aria-label="${name}"><span class="fl" aria-hidden="true">${name}</span><div class="ws" data-k="${k}">${all.slice(0, 12).map(n => `<button type="button" class="who" data-pick="${esc(n)}" style="--c:${colorOf(n, k)}">${esc(n)}</button>`).join('')}<button type="button" class="own-in" data-own="${k}" aria-label="${name} 직접 쓰기">+ 직접</button><input id="e-${k}" aria-label="${name} 직접 쓰기" placeholder="${k === 'cat' ? '예: 예산, 행사' : '이름'}" value="${esc(v[k] || '')}" hidden></div></div>`;
+  const picks = (k, name, all) => `<div class="fr" role="group" aria-label="${name}"><span class="fl" aria-hidden="true">${pic(k)}${name}</span><div class="ws ${k === 'cat' && S.by !== 'cat' ? 'plain' : ''}" data-k="${k}">${all.slice(0, 12).map(n => `<button type="button" class="who" data-pick="${esc(n)}" style="--c:${colorOf(n, k)}">${esc(n)}</button>`).join('')}<button type="button" class="own-in" data-own="${k}" aria-label="${name} 직접 쓰기">+ 직접</button><input id="e-${k}" aria-label="${name} 직접 쓰기" placeholder="${k === 'cat' ? '예: 예산, 행사' : '이름'}" value="${esc(v[k] || '')}" hidden></div></div>`;
   const locked = g && !g.items.some(i => i.canEdit), noCat = g && !locked && !g.items.some(holdsCat);
   const root = openDialog(`<form autocomplete="off"><h2 class="vh">${g ? '할 일 수정' : '새 할 일'}</h2>
     <div class="eh"><button type="button" class="x" data-act="close" aria-label="닫기" title="닫기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button><textarea id="e-title" rows="1" maxlength="500" aria-label="할 일" placeholder="할 일">${esc(v.title)}</textarea></div>
-    <div class="fr"><label class="fl" for="e-date">날짜</label><div><span class="dt"><input type="date" id="e-date" value="${esc(v.date)}"><b id="e-wd"></b></span><span class="jump" role="group" aria-label="날짜 바로 고르기"><button type="button" data-d="0">오늘</button><button type="button" data-d="1">내일</button><button type="button" data-d="mon">다음 월요일</button></span>${merged ? '<p class="sub">병합된 날짜 칸이 있어, 그 시트의 날짜는 시트에서 직접 바꿔야 합니다.</p>' : ''}</div></div>
-    <div class="fr"><label class="fl" for="e-time">시간</label><div><button type="button" id="addtime">시간 넣기</button><span class="tm"><input type="time" id="e-time" aria-label="시작 시간" value="${esc(v.time)}"><span aria-hidden="true">~</span><input type="time" id="e-end" aria-label="끝 시간" value="${esc(v.end)}"><button type="button" id="notime" aria-label="시간 지우기" title="시간 지우기">✕</button></span></div></div>
+    <div class="fr"><label class="fl" for="e-date">${pic('date')}날짜</label><div><span class="dt"><input type="date" id="e-date" value="${esc(v.date)}"><b id="e-wd"></b></span><span class="jump" role="group" aria-label="날짜 바로 고르기"><button type="button" data-d="0">오늘</button><button type="button" data-d="1">내일</button><button type="button" data-d="mon">다음 월요일</button></span>${merged ? '<p class="sub">병합된 날짜 칸이 있어, 그 시트의 날짜는 시트에서 직접 바꿔야 합니다.</p>' : ''}</div></div>
+    <div class="fr"><label class="fl" for="e-time">${pic('time')}시간</label><div><button type="button" id="addtime">시간 넣기</button><span class="tm"><input type="time" id="e-time" aria-label="시작 시간" value="${esc(v.time)}"><span aria-hidden="true">~</span><input type="time" id="e-end" aria-label="끝 시간" value="${esc(v.end)}"><button type="button" id="notime" aria-label="시간 지우기" title="시간 지우기">✕</button></span></div></div>
     ${picks('owner', '담당', people())}${picks('cat', '분류', cats())}${noCat ? '<p class="sub in">이 시트에는 ‘분류’ 열이 연결되어 있지 않아 분류를 저장할 수 없습니다.</p>' : ''}
-    <div class="fr"><label class="fl" for="e-memo">메모</label><div><textarea id="e-memo" rows="1" placeholder="덧붙일 내용">${esc(v.memo)}</textarea></div></div>
-    ${g ? `<div class="fr"><span class="fl">위치</span><div class="at">${g.items.map(i => `<span>${srcTag(i.src)}${i.canEdit ? '' : `<small>${i.site ? '사이트에서 가져온 일정은 보기 전용입니다' : i.plan ? '월별 계획표는 보기 전용입니다' : '보기 권한만 있어 수정되지 않습니다'}</small>`}${st(i.src)}</span>`).join('')}</div></div>` : ''}
-    ${ts.length ? `<${g ? 'details' : 'div'} class="to">${g ? '<summary>다른 곳에도 추가</summary>' : '<span class="fl">위치</span>'}<div>${ts.map(t => `<label class="check"><input type="checkbox" name="to" value="${esc(t.id)}" ${picked.includes(t.id) ? 'checked' : ''}>${srcTag(t.id)}${st(t.id)}</label>`).join('')}</div></${g ? 'details' : 'div'}>` : ''}
-    <p class="sub lost" role="status"></p><div class="ef"><p class="msg bad" role="alert"></p><button class="btn main">${g ? '수정 저장' : '저장'}</button></div></form>`, 'edit');
+    ${[["place", "예: 3층 대회의실", "text"], ["phone", "예: 051-123-4567", "tel"], ["url", "https://", "url"]].map(([k, ph, mode]) => `<div class="fr" data-info="${k}" ${had[k] ? '' : 'hidden'}><label class="fl" for="e-${k}">${pic(k)}${INFO[k]}</label><div class="ln"><input id="e-${k}" inputmode="${mode}" maxlength="500" placeholder="${ph}" value="${esc(had[k])}">${k === 'place' ? '' : `<a class="link go" data-go="${k}" target="_blank" rel="noopener noreferrer" hidden>${k === 'phone' ? '전화 걸기' : '열기'}</a>`}<button type="button" class="del" data-off="${k}" aria-label="${INFO[k]} 지우기" title="${INFO[k]} 지우기">✕</button></div></div>`).join('')}
+    <div class="fr" id="e-more"><span class="fl">${pic('plus')}추가</span><div class="adds">${Object.keys(INFO).map(k => `<button type="button" data-add="${k}" ${had[k] ? 'hidden' : ''}>${pic(k)}${INFO[k]}</button>`).join('')}</div></div>
+    <div class="fr"><label class="fl" for="e-memo">${pic('memo')}메모</label><div><textarea id="e-memo" rows="1" placeholder="덧붙일 내용">${esc(had.note)}</textarea></div></div>
+    ${g ? `<div class="fr"><span class="fl">${pic('save')}위치</span><div class="at">${g.items.map(i => `<span>${srcTag(i.src)}${i.canEdit ? '' : `<small>${i.site ? '사이트에서 가져온 일정은 보기 전용입니다' : i.plan ? '월별 계획표는 보기 전용입니다' : '보기 권한만 있어 수정되지 않습니다'}</small>`}${st(i.src)}</span>`).join('')}</div></div>` : ''}
+    ${ts.length ? `<${g ? 'details' : 'div'} class="to">${g ? '<summary>다른 곳에도 추가</summary>' : `<span class="fl">${pic('save')}위치</span>`}<div>${ts.map(t => `<label class="check"><input type="checkbox" name="to" value="${esc(t.id)}" ${picked.includes(t.id) ? 'checked' : ''}>${srcTag(t.id)}${st(t.id)}</label>`).join('')}</div></${g ? 'details' : 'div'}>` : ''}
+    <p class="sub lost" role="status"></p><div class="ef">${g ? '<button type="button" class="link erase">삭제</button>' : ''}<p class="msg bad" role="alert"></p><button class="btn main">${g ? '수정 저장' : '저장'}</button></div></form>`, 'edit');
   const fm = $('form', root), btn = $('.main', fm), msg = $('.msg', fm), all = $$('input,textarea,button:not(.main,.x)', fm), dirty = () => { fm.dataset.dirty = 1; };
   const grow = x => { x.style.height = 'auto'; x.style.height = x.scrollHeight + 'px'; };
   const drawDate = () => { const d = $('#e-date').value; $('#e-wd').textContent = d ? `(${weekday(d)})` : ''; $$('.jump button', fm).forEach(b => b.setAttribute('aria-pressed', d === jump(b.dataset.d))); };
@@ -32,6 +35,20 @@ export function openEditor({ g, draft, picked = [], job = newJob(), onSaved = ()
   $('#notime').onclick = () => { if ($('#e-time').value || $('#e-end').value) dirty(); $('#e-time').value = $('#e-end').value = ''; drawTime(false); $('#addtime').focus(); };
   $('#e-title').onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); fm.requestSubmit(); } };
   drawDate(); drawTime(!!(v.time || v.end)); $$('textarea', fm).forEach(grow);
+  // 장소·전화·링크는 쓸 때만 칸을 펼치고, ✕로 지운다
+  const info = (k, on) => { $(`[data-info=${k}]`, fm).hidden = !on; $(`[data-add=${k}]`, fm).hidden = on; $('#e-more').hidden = !$$('[data-add]', fm).some(b => !b.hidden); };
+  Object.keys(INFO).forEach(k => info(k, !!had[k]));
+  $$('[data-add]', fm).forEach(b => b.onclick = () => { info(b.dataset.add, true); $('#e-' + b.dataset.add).focus(); });
+  $$('[data-off]', fm).forEach(b => b.onclick = () => { const k = b.dataset.off, f = $('#e-' + k); if (f.value) dirty(); f.value = ''; info(k, false); drawGo(); $(`[data-add=${k}]`, fm).focus(); });
+  // 삭제는 어디에서 지워지는지 보여 주고 한 번 더 묻는다
+  if (g) $('.erase', fm).onclick = () => {
+    const mine = g.items.filter(canDelete), rest = g.items.filter(i => !canDelete(i)), nm = xs => xs.map(i => `‘${sourceOf(i.src).name}’`).join(', '), ef = $('.ef', fm);
+    if (!mine.length) return void (msg.textContent = `${nm(rest)}의 일은 지울 수 없습니다. 내 캘린더와, 설정에서 ‘내 문서’로 켠 시트의 일만 지웁니다. 화면에서 없애려면 완료로 체크하세요.`);
+    const box = document.createElement('div'); box.className = 'ef ask'; box.innerHTML = `<p>${esc(`${nm(mine)}에서 지울까요?${mine.some(i => i.kind === 'sheet') ? ' 시트에서는 그 행 전체가 지워집니다.' : ''}${mine.some(i => i.ev?.recurringEventId) ? ' 반복 일정은 이 날짜만 지워집니다.' : ''}${rest.length ? ` ${nm(rest)}에는 그대로 남습니다.` : ''}`)}</p><button type="button" class="btn" data-no>취소</button><button type="button" class="btn red" data-yes>지우기</button>`;
+    ef.hidden = true; ef.after(box); $('[data-no]', box).focus();
+    $('[data-no]', box).onclick = () => { box.remove(); ef.hidden = false; $('.erase', fm).focus(); };
+    $('[data-yes]', box).onclick = async e => { $$('button', box).forEach(x => x.disabled = true); e.target.textContent = '지우는 중'; const errs = await removeTask(mine); delete fm.dataset.dirty; if (fm.isConnected) closeDialog(); toast(errs.length ? errs.join(' / ') : `‘${g.title}’을(를) 지웠습니다.`); };
+  };
   const status = (id, t) => { const el = $$('[data-st]', fm).find(x => x.dataset.st === id); if (el) { el.textContent = t; el.className = { 저장됨: 'good', 실패: 'bad' }[t] || 'sub'; } };
   const showFailure = () => {
     if ($('details', fm)) $('details', fm).open = true;
@@ -50,15 +67,20 @@ export function openEditor({ g, draft, picked = [], job = newJob(), onSaved = ()
     ownInput(k, !!f.value && !known.includes(f.value) && !parts(f.value).every(x => known.includes(x)));
     w.onclick = e => { const n = e.target.dataset.pick; if (n) { f.value = f.value === n ? '' : n; dirty(); ownInput(k, false); drawWho(); } if (e.target.dataset.own) { ownInput(k, true); f.focus(); f.select(); } }; });
   drawWho();
-  const drawLost = () => { const d = Object.fromEntries(KEYS.map(k => [k, $('#e-' + k).value.trim()])); $('.lost', fm).textContent = lostNote($$('[name=to]:checked', fm).map(x => ts.find(t => t.id === x.value)), [d]); };
+  // 장소·전화·링크는 메모에 합쳐 저장한다. 손대지 않았으면 원래 메모를 그대로 둔다
+  const memo = () => { const now = { place: $('#e-place').value.trim(), phone: $('#e-phone').value.trim(), url: $('#e-url').value.trim(), note: $('#e-memo').value.trim() }; return Object.keys(now).every(k => now[k] === had[k].trim()) ? v.memo || '' : join(now); };
+  const drawGo = () => { const t = findPhone($('#e-phone').value), u = safeUrl($('#e-url').value), set = (k, h) => { const x = $(`[data-go=${k}]`, fm); x.hidden = !h; if (h) x.href = h; else x.removeAttribute('href'); }; set('phone', t && 'tel:' + t.replace(/\D/g, '')); set('url', u); };
+  drawGo();
+  const drawLost = () => { const d = Object.fromEntries(KEYS.map(k => [k, k === 'memo' ? memo() : $('#e-' + k).value.trim()])); $('.lost', fm).textContent = lostNote($$('[name=to]:checked', fm).map(x => ts.find(t => t.id === x.value)), [d]); };
   drawLost(); fm.addEventListener('click', () => drawLost());
-  fm.oninput = e => { dirty(); drawWho(); drawDate(); drawLost(); if (e.target.matches('textarea')) grow(e.target); };
+  fm.oninput = e => { dirty(); drawWho(); drawDate(); drawLost(); drawGo(); if (e.target.matches('textarea')) grow(e.target); };
   fm.onsubmit = async e => {
     e.preventDefault();
-    const d = Object.fromEntries(KEYS.map(k => [k, (k === 'title' ? $('#e-title').value.replace(/\s*\n\s*/g, ' ') : $('#e-' + k).value).trim()])); d.done = false;
+    const d = Object.fromEntries(KEYS.map(k => [k, k === 'memo' ? memo() : (k === 'title' ? $('#e-title').value.replace(/\s*\n\s*/g, ' ') : $('#e-' + k).value).trim()])); d.done = false;
     const ch = g ? Object.fromEntries(KEYS.filter(k => d[k] !== (v[k] || '')).map(k => [k, d[k]])) : {};
     const to = $$('[name=to]:checked', fm).map(x => ts.find(t => t.id === x.value)), edits = g && Object.keys(ch).length ? g.items.filter(i => i.canEdit && (Object.keys(ch).some(k => k !== 'cat') || holdsCat(i))) : [];
     msg.textContent = validate(d, to.some(t => t.kind === 'cal') || edits.some(i => i.kind === 'cal')) || (!to.length && !edits.length ? (g ? locked ? '보기 전용이라 여기서 고칠 수 없습니다. 원래 시트나 캘린더에서 고치거나, ‘다른 곳에도 추가’로 옮겨 적어 주세요.' : ch.cat != null ? '이 시트에는 분류 열이 연결되어 있지 않습니다. 시트에 ‘분류’ 열을 만들고 설정의 ‘열 연결’에서 골라 주세요.' : '바뀐 내용이 없습니다.' : '저장할 곳을 하나 이상 골라 주세요.') : '');
+    if (!msg.textContent && $('#e-url').value.trim() && $('#e-url').value !== had.url && !safeUrl($('#e-url').value)) msg.textContent = '링크는 https:// 로 시작하는 인터넷 주소로 적어 주세요.';
     if (msg.textContent) return;
     btn.disabled = true; btn.textContent = '저장 중'; all.forEach(x => x.disabled = true);
     delete fm.dataset.dirty; const ok = await runJob(job, { d, ch, edits, to }, status);

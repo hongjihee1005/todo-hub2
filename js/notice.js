@@ -1,4 +1,5 @@
 // 공문·안내문·메시지의 글에서 할 일을 찾는다: 제출 기한, 행사 일시
+import { findPhone, findUrl } from './info.js';
 import { toISO, fromISO, addDays, weekday, dayDiff } from './core.js';
 const pad = n => String(n).padStart(2, '0');
 const WD = '(?:\\s*\\(?\\s*[월화수목금토일](?:요일)?\\s*\\)|\\s*[월화수목금토일]요일)';
@@ -21,7 +22,7 @@ const HAN = { 日: '일', 月: '월', 火: '화', 水: '수', 木: '목', 金: '
 const dot = iso => iso && `${iso.slice(0, 4)}. ${+iso.slice(5, 7)}. ${+iso.slice(8)}.`;
 function unify(s, base) {
   const near2 = y => Math.abs(y - +base.slice(0, 4)) <= 3;
-  return s.replace(/[[(（]\s*([日月火水木金土])\s*(?:曜日)?\s*[\])]/g, (m, d) => `(${HAN[d]})`).replace(/\[\s*([월화수목금토일])(?:요일)?\s*\]/g, '($1)').replace(/(\d{1,2}\s*[.\/월]\s*\d{1,2}\s*[일.]?)\s?([월화수목금토일])(?=\s|$|[,)~까])/g, '$1($2)')
+  return s.replace(/[[(（]\s*([日月火水木金土])\s*(?:曜日)?\s*[\])]/g, (m, d) => `(${HAN[d]})`).replace(/\[\s*([월화수목금토일])(?:요일)?\s*\]/g, '($1)').replace(/(\d{1,2}\s*[.\/월]\s*\d{1,2}\s*[일.]?)\s?([월화수목금토일])(?=\s|$|[,)~까])/g, (m, a, w) => w === '일' && /\d\s*$/.test(a) ? m : `${a}(${w})`)
     .replace(/\b(a\.?m\.?|p\.?m\.?)\s*(?=\d)/gi, m => /^a/i.test(m) ? '오전 ' : '오후 ').replace(/(\d{1,2}(?::\d\d)?)\s*(a\.?m\.?|p\.?m\.?)(?![a-z])/gi, (m, t, x) => (/^a/i.test(x) ? '오전 ' : '오후 ') + (t.includes(':') ? t : t + '시')).replace(/年\s*/g, '년 ').replace(/(\d)\s*月\s*/g, '$1월 ').replace(/(\d)\s*日/g, '$1일').replace(/정오/g, '오후 12시')
     .replace(/(?<!\d)([01]\d|2[0-3])([0-5]\d)\s*~\s*([01]\d|2[0-3])([0-5]\d)(?!\d)/g, (m, a, b, c, d) => c + d > a + b && !(a + b === '2026' || c + d === '2027') ? `${a}:${b}~${c}:${d}` : m)
     .replace(/(?<![\d-])(20\d\d)(\d\d)(\d\d)(?![\d-])/g, (m, y, a, b) => near2(+y) && dot(real(+y, +a, +b)) || m)
@@ -99,6 +100,8 @@ export function findTasks(text, today) {
     .reduce((o, l) => { const p = o.at(-1) || ''; if (/(?:^|\D)\d{4}\.\s*(?:\d{1,2}\.)?$/.test(p) && /^\d{1,2}\s*\./.test(l) || /(?:기한|기간|일시|마감일?|일자|날짜)\s*:?$/.test(p) && p.length < 24 && /^~?\s*(?:\d{4}|['’‘]?\d{2}|\d{1,2})\s*[.\/년월-]\s*\d/.test(l)) o[o.length - 1] += ' ' + l; else o.push(l); return o; }, []), { subject, from } = findSubject(lines), out = [];
   const sent = lines.find(l => /^시행\s/.test(l)) || '', base = findDates(sent, today).find(d => d.full)?.iso || lines.flatMap(l => findDates(l, today)).find(d => d.full && Math.abs(dayDiff(d.iso, today)) < 400)?.iso || today;
   const place = lines.map(l => l.replace(BULLET, '').match(PLACE)?.[1]).find(Boolean) || '', about = core(subject);
+  // 문의 전화와 누리집 주소: 공문 맨 아래 기관 주소 줄의 것은 전화만, 다른 곳에 없을 때 쓴다
+  const foot = l => /^(?:우\s*\d|주소|전화)|전송|팩스/.test(l), phone = findPhone(lines.find(l => /문의|담당|연락/.test(l) && !foot(l) && findPhone(l)) || lines.find(l => !foot(l) && findPhone(l)) || lines.find(findPhone) || ''), url = findUrl(lines.find(l => !foot(l) && findUrl(l)) || '');
   lines.forEach((raw, n) => {
     if (subject && n < from) return;
     const text = raw.replace(BULLET, '').trim(); if (SKIP.test(text)) return;
@@ -124,7 +127,7 @@ export function findTasks(text, today) {
       title = tidy(title).slice(0, 120); if (!title) continue;
       const odd = [a, last].find(d => d.wd && weekday(d.iso) !== d.wd), on = (due || event || !subject) && date >= today && !a.weak && !odd;
       if (out.some(x => x.title === title && x.date === date)) continue;
-      out.push({ title, date, time, end, on, warn: odd ? `적힌 요일은 ‘${odd.wd}’인데 이 날짜는 ‘${weekday(odd.iso)}’요일입니다. 원본을 확인해 주세요.` : '', memo: [text.slice(0, 200), !due && place && !text.includes(place) && `장소: ${place}`].filter(Boolean).join(' / ') });
+      out.push({ title, date, time, end, on, warn: odd ? `적힌 요일은 ‘${odd.wd}’인데 이 날짜는 ‘${weekday(odd.iso)}’요일입니다. 원본을 확인해 주세요.` : '', place: due ? '' : place, phone: findPhone(text) || phone, url: findUrl(text) || url, memo: text.slice(0, 200) });
     }
   });
   return { subject, tasks: out.sort((a, b) => b.on - a.on || a.date.localeCompare(b.date)).slice(0, 60) };

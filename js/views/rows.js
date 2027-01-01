@@ -2,6 +2,7 @@
 import { S, sourceOf, setDone, writesDone, today, owners, catOf, colorFor } from '../state.js';
 import { weekday, fromISO, dayDiff, time12, span12 } from '../core.js';
 import { esc, toast } from '../ui.js';
+import { infoOf, actions, pic } from '../info.js';
 export const md = iso => { const [, m, d] = iso.split('-').map(Number); return `${m}월 ${d}일`; };
 export const dateText = iso => `${md(iso)} (${weekday(iso)})`;
 export const dayClass = iso => ['sun', '', '', '', '', '', 'sat'][fromISO(iso).getDay()];
@@ -20,12 +21,15 @@ function when(g, short) {
   return [`${+g.date.slice(5, 7)}/${+g.date.slice(8)} (${weekday(g.date)})${c ? ' ' + c : ''}`, ''];
 }
 const check = g => g.canDone ? `<label class="tick"><input type="checkbox" data-done="${esc(g.id)}" ${g.done ? 'checked' : ''} aria-label="${esc(g.title)} 완료"></label>` : '<span class="tick"></span>';
+const place = g => { const p = infoOf(g).place; return p ? ` <span class="pl">${pic('place')}${esc(p)}</span>` : ''; };
+// 낮은 줄에는 단추 대신 작은 그림만 둔다. 누르면 수정 창에서 걸거나 열 수 있다
+const glyph = g => { const i = infoOf(g), s = (i.phone ? pic('phone') : '') + (i.url ? pic('url') : ''); return s && `<span class="gl">${s}</span>`; };
 // 시간표에 놓는 칸
-export const block = (g, pos, small) => `<div class="blk tint ${g.done ? 'done' : ''} ${small ? 'small' : ''}" style="--c:${colorFor(g)};${pos}">${g.canDone ? check(g) : ''}<button class="open" data-open="${esc(g.id)}"><span class="t">${esc(g.title)}</span><span class="o">${[tag(g), esc(clock(g))].filter(Boolean).join(', ')}</span></button></div>`;
+export const block = (g, pos, small) => `<div class="blk tint ${g.done ? 'done' : ''} ${small ? 'small' : ''}" style="--c:${colorFor(g)};${pos}">${g.canDone ? check(g) : ''}<button class="open" data-open="${esc(g.id)}"><span class="t">${esc(g.title)}</span><span class="o">${[tag(g), esc(clock(g))].filter(Boolean).join(', ')}${place(g)}</span></button></div>`;
 export function row(g, short) {
-  const [w, cls] = when(g, short), notes = [g.until && `${dateText(g.until)}까지`, g.partial && '일부만 완료'].filter(Boolean);
-  return `<li class="item tint ${g.done ? 'done' : ''}" style="--c:${colorFor(g)}">${check(g)}
-    <button class="open" data-open="${esc(g.id)}" title="${esc(g.items.map(i => sourceOf(i.src).name).join(', '))}"><span class="t">${esc(g.title)}${notes.map(x => ` <small>${esc(x)}</small>`).join('')}</span><span class="o">${tag(g)}</span><span class="w ${cls}">${esc(w)}</span></button></li>`;
+  const [w, cls] = when(g, short), acts = actions(infoOf(g), g.title), notes = [g.until && `${dateText(g.until)}까지`, g.partial && '일부만 완료'].filter(Boolean);
+  return `<li class="item tint ${g.done ? 'done' : ''} ${acts ? 'has' : ''}" style="--c:${colorFor(g)}">${check(g)}
+    <button class="open" data-open="${esc(g.id)}" title="${esc(g.items.map(i => sourceOf(i.src).name).join(', '))}"><span class="t">${esc(g.title)}${notes.map(x => ` <small>${esc(x)}</small>`).join('')}${place(g)}${glyph(g)}</span><span class="o">${tag(g)}</span><span class="w ${cls}">${esc(w)}</span></button>${acts ? `<span class="acts">${acts}</span>` : ''}</li>`;
 }
 export const list = (gs, short) => `<ul class="list">${gs.map(g => row(g, short)).join('')}</ul>`;
 

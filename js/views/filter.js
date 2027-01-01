@@ -11,7 +11,7 @@ const button = by => $(`.dd[data-by=${by}]`);
 
 export function mountFilter(root) {
   open = '';
-  root.innerHTML = `${Object.keys(NAME).map(k => `<button class="dd" data-by="${k}" aria-expanded="false" aria-controls="people">${PIC[k]}</button>`).join('')}<div id="people" role="group" hidden></div>`;
+  root.innerHTML = `${Object.keys(NAME).map(k => `<button class="dd" data-by="${k}" aria-expanded="false" aria-controls="people">${PIC[k]}<em>${NAME[k]}</em></button>`).join('')}<div id="people" role="group" hidden></div>`;
   root.onclick = e => {
     const by = e.target.closest('.dd')?.dataset.by; if (by) return show(open === by ? '' : by);
     const b = e.target.closest('[data-who]'); if (!b) return;

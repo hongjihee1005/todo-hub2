@@ -20,10 +20,10 @@ const icon = d => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
 const GEAR = icon('<path d="M10.2 5.3L10.5 2.8L13.5 2.8L13.8 5.3L15.4 6.0L17.5 4.5L19.5 6.5L18.0 8.5L18.7 10.2L21.2 10.5L21.2 13.5L18.7 13.8L18.0 15.4L19.5 17.5L17.5 19.5L15.4 18.0L13.8 18.7L13.5 21.2L10.5 21.2L10.2 18.7L8.5 18.0L6.5 19.5L4.5 17.5L6.0 15.5L5.3 13.8L2.8 13.5L2.8 10.5L5.3 10.2L6.0 8.5L4.5 6.5L6.5 4.5L8.5 6.0z"/><circle class="h" cx="12" cy="12" r="2.9"/>');
 const TURN = icon('<path d="M19.5 12a7.5 7.5 0 1 1-2.4-5.5M19.8 3.4v4.4h-4.4"/>');
 const page = w => `<span class="tile" aria-hidden="true">${w}</span>`, WEEK = page('주'), MONTH = page('월');
-const link = (k, pic) => `<a href="#${k}" data-nav="${k}" aria-label="${VIEWS[k][0]}" title="${VIEWS[k][0]}">${pic}</a>`;
+const link = (k, pic) => `<a href="#${k}" data-nav="${k}" aria-label="${VIEWS[k][0]}" title="${VIEWS[k][0]}">${pic}<em>${VIEWS[k][0]}</em></a>`;
 
 function shell() {
-  $('#app').innerHTML = `<header><div class="in top"><a class="brand" href="#week"><img id="logo" alt="">T할일모아</a><div id="qbox"></div><div class="menu"><nav class="views" aria-label="보기">${link('week', WEEK)}${link('month', MONTH)}</nav><div id="filter"></div><span class="tools">${link('connect', GEAR)}<button data-act="refresh">${TURN}</button></span></div></div></header>
+  $('#app').innerHTML = `<header><div class="in top"><a class="brand" href="#week"><img id="logo" alt="">T할일모아</a><div id="qbox"></div><div class="menu"><nav class="views" aria-label="보기">${link('week', WEEK)}${link('month', MONTH)}</nav><div id="filter"></div><span class="tools">${link('connect', GEAR)}<button data-act="refresh">${TURN}<em>새로고침</em></button></span></div></div></header>
     <main class="in"><div id="notes"></div><div id="view"></div></main>`;
   mountQuick($('#qbox')); mountFilter($('#filter')); onChange(draw); drawLogo(); route();
 }

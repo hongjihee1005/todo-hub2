@@ -14,7 +14,7 @@ export const S = {
   items: [], groups: [], errors: [], loading: false, at: null, needLogin: false,
   from: C.addDays(today(), -31), to: C.addDays(today(), 93),
   view: 'week', by: store.get('by', 'owner'), month: today().slice(0, 7), calDay: today(),
-  q: '', done: false, who: store.get('who', store.get('mineOnly') ? store.get('myName', '') : ''), colors: store.get('colors', {}), far: false, full: false, fold: store.get('fold', false), marks: {}, pend: {}, site: [], siteOff: store.get('siteOff', []),
+  q: '', done: false, who: store.get('who', store.get('mineOnly') ? store.get('myName', '') : ''), colors: store.get('colors', {}), far: false, full: false, fold: store.get('fold', true), marks: {}, pend: {}, site: [], siteOff: store.get('siteOff', []),
 };
 S.marks = store.get('marks', {}); S.pend = store.get('pend', {});
 { const old = M.upgrade(S.marks, S.sheets); if (Object.keys(old).length) { S.marks = old; S.pend = { ...old, ...S.pend }; store.set('marks', S.marks); store.set('pend', S.pend); } }
@@ -130,12 +130,19 @@ export function validate(d, hasCal) {
 // 적었지만 그 시트에 열이 없어 저장되지 않을 내용을 미리 알린다
 const LABEL = { date: '날짜', time: '시간', owner: '담당', cat: '분류', memo: '메모' };
 export const lostNote = (to, ds) => to.filter(t => t.kind === 'sheet').map(t => [t.name, Object.keys(LABEL).filter(k => t.cfg.cols[k] == null && ds.some(d => d[k]))]).filter(([, ks]) => ks.length)
-  .map(([n, ks]) => `‘${n}’ 시트에는 ${ks.map(k => LABEL[k]).join(', ')} 열이 없어 그 내용은 저장되지 않습니다.`).join(' ');
+  .map(([n, ks]) => `‘${n}’ 시트에는 ${ks.map(k => LABEL[k]).join(', ')} 열이 없어 그 내용은 저장되지 않습니다.${ks.includes('memo') ? ' 장소, 전화, 링크는 메모 열에 함께 저장됩니다.' : ''}`).join(' ');
 const patchItem = (i, ch) => i.kind === 'cal' ? G.patchEvent(i.src.slice(4), i, ch) : G.patchRow(S.sheets.find(s => s.id === i.src), i, ch);
 // 날짜만 옮기기. 되돌릴 때 같은 항목을 찾도록 저장 위치로 찾는다
 export const same = g => S.groups.find(x => x.items.some(i => g.items.some(j => i.src === j.src && (i.eventId ? i.eventId === j.eventId : i.row === j.row))));
 export const canMove = g => !!g.date && !g.done && g.items.every(i => i.canEdit && !i.dateMerged);
 export async function moveTo(g, date) { const job = newJob(); await runJob(job, { d: {}, ch: { date }, edits: g.items }); await load(); return Object.entries(job.errs).map(([id, m]) => `${sourceOf(id).name}: ${m}`); }
+// 지우기는 내 것에서만: 내가 주인인 캘린더와 ‘내 문서’로 켠 시트
+export const canDelete = i => i.kind === 'cal' ? i.canEdit && S.cals.find(c => 'cal:' + c.id === i.src)?.accessRole === 'owner' : i.canEdit && !i.plan && !i.site && !!S.sheets.find(s => s.id === i.src)?.mine;
+export async function removeTask(items) {
+  const errs = [];
+  for (const i of items) try { i.kind === 'cal' ? await G.deleteEvent(i.src.slice(4), i) : await G.deleteRow(S.sheets.find(s => s.id === i.src), i); } catch (e) { if (e instanceof G.AuthError) S.needLogin = true; errs.push(`${sourceOf(i.src).name}: ${e.message}`); }
+  await load(); return errs;
+}
 // ‘내 문서’로 켠 시트의 일인지. 주인은 앱이 알 수 없어 쓰는 사람이 설정에서 켠다
 export const writesDone = i => i.kind === 'sheet' && i.canDone && !!S.sheets.find(s => s.id === i.src)?.mine;
 export async function setDone(g, done) {
