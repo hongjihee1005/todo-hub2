@@ -1,6 +1,6 @@
 // 시작, 화면 전환, 공통 클릭 처리
 import * as G from './google.js';
-import { watchDrop } from './views/importer.js';
+import { watchDrop, openImporter } from './views/importer.js';
 import { store } from './store.js';
 import { drawLogo } from './logo.js';
 import { addDays } from './core.js';
@@ -14,6 +14,7 @@ import { mountCalendar, drawCalendar, addHere } from './views/calendar.js';
 import { mountConnect, drawConnect } from './views/connect.js';
 import { openEditor } from './views/editor.js';
 import { tick } from './views/rows.js';
+import { openNews } from './views/news.js';
 import './views/drag.js';
 
 const VIEWS = { week: ['주간', mountWeek, drawWeek], month: ['월간', mountCalendar, drawCalendar], connect: ['설정', mountConnect, drawConnect] };
@@ -42,6 +43,7 @@ function draw() {
     S.demo && G.configured() && `<p class="demo">예시 데이터입니다. <button class="btn" data-act="exitdemo">예시 끝내기</button></p>`,
     S.needLogin && `<p class="warn">구글 로그인 시간이 끝났습니다. ${S.at ? '마지막으로 불러온 내용을 보여 드리고 있습니다. ' : ''}<button class="btn" data-act="login">다시 로그인</button></p>`,
     S.errors.length && `<p class="warn">불러오지 못한 곳이 있습니다.<br>${S.errors.map(esc).join('<br>')}</p>`,
+    S.news.length && S.view !== 'connect' && `<p class="news"><button class="btn" data-act="news">함께 쓰는 곳에서 바뀐 일 ${S.news.length}건 보기</button></p>`,
     !S.sheets.length && !S.demo && S.view !== 'connect' && `<p class="demo">아직 연결한 스프레드시트가 없습니다. <a class="btn" href="#connect">시트 연결하기</a></p>`,
   ].filter(Boolean).join('');
   const b = $('[data-act=refresh]'); b.disabled = S.loading; b.title = S.loading ? '불러오는 중' : '새로고침'; b.setAttribute('aria-label', b.title);
@@ -55,7 +57,7 @@ function offerIncoming() {
 }
 async function startDemo() {
   const d = await import('./demo.js'); G.useTransport(d.demoTransport);
-  Object.assign(S, { demo: true, sheets: d.demoConfig(), calPick: null, marks: {}, pend: {}, items: [], groups: [], at: null, needLogin: false, who: '', colors: {} }); shell(); load();
+  Object.assign(S, { demo: true, sheets: d.demoConfig(), calPick: null, marks: {}, pend: {}, news: [], trash: [], span: null, items: [], groups: [], at: null, needLogin: false, who: '', colors: {} }); shell(); return load();
 }
 function welcome(err) {
   $('#app').innerHTML = `<div class="welcome"><h1>할 일을 한 번 쓰면 캘린더와 여러 시트에 함께 저장됩니다</h1><p>흩어진 업무를 한 화면에 모아 보고, 완료 표시까지 한 번에 합니다.</p>${err ? `<p class="warn">${esc(err)}</p>` : ''}
@@ -75,7 +77,7 @@ document.addEventListener('visibilitychange', () => {
   refreshSite(); if (next || Date.now() - S.at > 3e5) load(); else syncMarks().catch(() => {});
 });
 watchDrop();
-const actions = { refresh: load, close: closeDialog, login: () => G.login(), demo: startDemo, exitdemo: () => location.reload() };
+const actions = { refresh: load, news: openNews, close: closeDialog, login: () => G.login(), demo: startDemo, exitdemo: () => location.reload() };
 document.addEventListener('keydown', e => {
   if (e.ctrlKey || e.metaKey || e.altKey || e.isComposing || e.target.closest('input,textarea,select,dialog')) return;
   if (e.key === 'n' || e.key === 'ㅜ') { e.preventDefault(); S.view === 'month' ? addHere() : $('#quick')?.focus(); } else if (e.key === '/' && $('#q')) { e.preventDefault(); if ($('#q').hidden) $('#find').click(); else $('#q').focus(); }
@@ -88,13 +90,22 @@ document.addEventListener('click', e => {
 document.addEventListener('change', e => { if (e.target.dataset?.done) tick(e.target.dataset.done, e.target.checked, e.target); });
 addEventListener('hashchange', route);
 
+// 안드로이드에서 다른 앱의 글이나 파일을 이 앱으로 공유하면 서비스 워커가 기기 안에 받아 둔다(sw.js)
+const INBOX = 'share-inbox';
+async function takeShared() {
+  if (!('caches' in window) || $('#dialog').open || !await caches.has(INBOX)) return;
+  const c = await caches.open(INBOX), text = await (await c.match('share-text'))?.text() || '', files = [];
+  for (const k of await c.keys()) { const r = await c.match(k), n = r.headers.get('x-name'); if (n) files.push(new File([await r.blob()], decodeURIComponent(n), { type: r.headers.get('content-type') || '' })); }
+  await caches.delete(INBOX); if (text.trim() || files.length) openImporter({ text, files });
+}
 function start() {
-  if (!G.configured()) return startDemo(); // 구글 연결 설정 전에는 예시로 연다
+  if (location.hash === '#shared') history.replaceState(null, '', location.pathname);
+  if (!G.configured()) return startDemo().then(takeShared); // 구글 연결 설정 전에는 예시로 연다
   const linkError = receiveLink(), r = G.finishLogin(), email = store.get('email');
   if (r?.error && !((r.silent || r.ask) && email)) return welcome(r.error);
   if (!G.loggedIn() && email && !r && navigator.onLine) return G.login(true); // 로그인했던 기기는 화면 없이 갱신
   restoreCache(); if (r?.ask) location.hash = '#connect';
-  if (G.loggedIn()) { shell(); offerIncoming(); load(); } else if (email) { S.needLogin = true; shell(); } else welcome();
+  if (G.loggedIn()) { shell(); offerIncoming(); load().then(takeShared); } else if (email) { S.needLogin = true; shell(); } else welcome();
   if (linkError) toast(linkError);
   if (r?.ask) { if (r.error) toast(r.error); else G.driveFolder().then(() => { toast('파일 저장을 켰습니다.'); changed(); }).catch(e => { S.driveErr = e.message; changed(); }); }
 }

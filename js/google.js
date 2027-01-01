@@ -2,7 +2,7 @@
 import { CLIENT_ID } from '../config.js';
 import { store } from './store.js';
 import { repeatDates, rrule, cutRule } from './repeat.js';
-import { appendSpot, locateRow, cellValue, colLetter, eventTimes, joinDesc, parseDate, FIELDS, DONE_MARK } from './core.js';
+import { snapshot, appendSpot, locateRow, cellValue, colLetter, eventTimes, joinDesc, parseDate, FIELDS, DONE_MARK } from './core.js';
 
 const SCOPES = ['calendar.events', 'calendar.calendarlist.readonly', 'spreadsheets'].map(s => 'https://www.googleapis.com/auth/' + s);
 const DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.file'; // 이 앱이 올린 파일만 다루는 권한. 설정에서 켠 사람에게만 묻는다
@@ -37,7 +37,7 @@ export function finishLogin() {
   const drive = got.includes(DRIVE_SCOPE); store.set('drive', drive);
   return { ok: true, ask: o.ask, ...(o.ask && !drive && { error: '드라이브 항목에 체크하지 않아 파일 저장을 켜지 않았습니다.' }) };
 }
-export function logout() { ['token', 'email', 'cache', 'marks', 'drive', 'folder'].forEach(k => store.del(k)); }
+export function logout() { ['token', 'email', 'cache', 'marks', 'drive', 'folder', 'news', 'trash', 'shareSrc'].forEach(k => store.del(k)); }
 
 async function call(method, url, body, tried) {
   let status, data;
@@ -203,13 +203,22 @@ export async function appendRow(cfg, f, retry) {
   // 반복 업무는 한 번마다 한 행씩, 한 번에 적는다
   let dates = f.repeat && cfg.cols.date != null ? repeatDates(f.date, f.repeat) : [f.date];
   if (retry) dates = dates.filter(d => !rows.slice(cfg.headerRow).some(r => String(r[cfg.cols.title] ?? '').trim() === f.title && (cfg.cols.date == null || parseDate(r[cfg.cols.date], cfg.startYM) === d)));
-  const n = dates.length; if (!n) return;
+  const n = dates.length, whole = !retry, unsure = async () => { throw new Error('앱이 쓴 행을 확실히 알 수 없어 되돌리지 않았습니다. 시트에서 직접 지워 주세요.'); }; if (!n) return unsure;
   const { row, insert } = appendSpot(rows, cfg, n);
   const dim = insert ? { insertDimension: { range: { sheetId: cfg.gid, dimension: 'ROWS', startIndex: row - 1, endIndex: row - 1 + n }, inheritFromBefore: row - 1 > cfg.headerRow } }
     : row + n - 1 > tab.rowCount ? { appendDimension: { sheetId: cfg.gid, dimension: 'ROWS', length: row + n - 1 - tab.rowCount + 20 } } : null;
   if (dim) await call('POST', `${SHEETS}/${cfg.ssId}:batchUpdate`, { requests: [dim] });
   const cells = date => FIELDS.filter(k => cfg.cols[k] != null).map(k => [k, cellValue(k, k === 'status' ? f.done : k === 'date' ? date : f[k], cfg, rows)]).filter(([, v]) => v !== '');
-  await write(cfg, tab, dates.map((d, i) => [row + i, cells(d)]));
+  const put = dates.map((d, i) => [row + i, cells(d)]); await write(cfg, tab, put);
+  // 되돌리기: 방금 쓴 그대로인 행만 되돌린다. 끼워 넣은 행은 지우고, 빈 행에 쓴 것은 원래 값으로 되돌린다
+  // 쓰는 사이 동료가 행을 끼워 넣었으면 남의 행일 수 있으므로, 이름이 같은지 보고 아니면 되돌리지 않는다
+  let mine; try { const [now] = await readTabs(cfg.ssId, [tab.name]); if (!whole || put.some(([r]) => String(now[r - 1]?.[cfg.cols.title] ?? '').trim() !== f.title)) return unsure; mine = put.map(([r]) => ({ row: r, raw: snapshot(now[r - 1], cfg.cols) })); } catch { return unsure; }
+  return async () => {
+    if (insert) { await deleteRows(cfg, mine); return; }
+    const f = await fresh(cfg), at = mine.map(i => locateRow(f.rows, i, cfg.cols, cfg.headerRow));
+    if (at.includes(0) || new Set(at).size < at.length) throw new Error('그 사이 시트 내용이 바뀌어 되돌리지 않았습니다. 시트에서 직접 확인해 주세요.');
+    await write(cfg, f.tab, put.map(([r, cs], i) => [at[i], cs.map(([k]) => [k, rows[r - 1]?.[cfg.cols[k]] ?? ''])]));
+  };
 }
 // 행을 지우고, 내용과 서식을 그대로 되살리는 함수를 돌려준다
 const KEEP = 'userEnteredValue,userEnteredFormat,note,dataValidation';

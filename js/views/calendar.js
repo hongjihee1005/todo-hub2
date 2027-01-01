@@ -51,5 +51,6 @@ export function drawCalendar() {
   if (adding && roomy() && cell) { const w = Math.min(380, f.parentElement.clientWidth); f.style.width = w + 'px'; f.style.left = Math.max(0, Math.min(cell.offsetLeft, f.parentElement.clientWidth - w)) + 'px'; f.style.top = cell.offsetTop + cell.offsetHeight + 4 + 'px'; } else f.removeAttribute('style');
   const on = gs.filter(g => covers(g, S.calDay)), next = gs.filter(g => !g.done && g.date > S.calDay && dayDiff(S.calDay, g.date) <= 31).sort((a, b) => a.date.localeCompare(b.date) || byTime(a, b));
   $('#picked').innerHTML = `<div class="mh"><h2>${dateText(S.calDay)}</h2><a class="link" href="#week">주간으로 보기</a></div>${on.length ? list(on, true) : '<p class="none">이날은 비어 있습니다.</p>'}
-    <h2 class="up">다가오는 업무</h2>${next.length ? list(next.slice(0, 6)) : '<p class="none">앞으로 한 달 안에는 없습니다.</p>'}${next.length > 6 ? `<a class="link" href="#week">${next.length}개 모두 보기</a>` : ''}`;
+    <h2 class="up">다가오는 업무</h2>${next.length ? list(next.slice(0, 6)) : '<p class="none">앞으로 한 달 안에는 없습니다.</p>'}${next.length > 6 ? `<a class="link" href="#week">${next.length}개 모두 보기</a>` : ''}<button class="link" id="lasty">${y - 1}년 ${m}월 보기</button>`;
+  $('#lasty').onclick = () => { move(-12); $('#grid [aria-pressed=true]')?.focus({ preventScroll: true }); scrollTo(0, 0); };
 }

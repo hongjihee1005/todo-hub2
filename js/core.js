@@ -136,6 +136,9 @@ export function isDone(v, cfg) {
   return s !== '' && s !== cfg.openVal && (s === cfg.doneVal || DONE_WORDS.includes(s.toLowerCase()));
 }
 
+// ‘진행 중’, ‘결재 중’처럼 완료도 시작 전도 아닌 글자는 그대로 보여 준다
+export const stateOf = (v, cfg) => { const s = typeof v === 'string' ? v.trim() : ''; return !s || s === cfg.openVal || isDone(v, cfg) || s.length > 20 || /^(미완료|예정|대기|진행 ?전|시작 ?전|미제출|x|-|false)$/i.test(s) ? '' : s; };
+
 /* ---------- 시트 행 → 할 일 ---------- */
 export function rowsToItems(rows, merges, cfg) {
   const { cols } = cfg, out = [];
@@ -155,7 +158,7 @@ export function rowsToItems(rows, merges, cfg) {
       dateText: date ? '' : String(rawDate).trim(), dateMerged: !!top,
       time: parseTime(cell('time')), end: '', timeText: String(typeof cell('time') === 'string' ? cell('time') : '').trim(),
       owner: String(cell('owner')).trim(), memo: String(cell('memo')).trim(), cat: String(cell('cat')).trim(),
-      done: isDone(cell('status'), cfg), canDone: cols.status != null, canEdit: true, own: false,
+      done: isDone(cell('status'), cfg), state: stateOf(cell('status'), cfg), canDone: cols.status != null, canEdit: true, own: false,
     });
   }
   return out;
@@ -261,7 +264,7 @@ export function groupItems(items, marked = () => false) {
       id: items.map(i => i.src + '#' + (i.eventId || i.row)).join('+'), items,
       title: items[0].title, date: pick('date'), dateText: pick('dateText'), time: pick('time'), end: pick('end'), timeText: pick('timeText'),
       until: pick('until'), owner: items.find(i => i.kind === 'sheet' && i.owner)?.owner || pick('owner'), memo: pick('memo'), cat: pick('cat'),
-      canDone: true, closed, done, partial: !done && nDone > 0,
+      state: pick('state'), canDone: true, closed, done, partial: !done && nDone > 0,
       // 지난 일을 '밀린 업무'로 볼지: 완료 열이 있는 시트이거나 이 앱에서 넣은 일정일 때만
       tracked: items.some(i => i.own || (i.kind === 'sheet' && i.canDone)),
     };

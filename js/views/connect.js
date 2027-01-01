@@ -1,10 +1,11 @@
 // 연결 화면: 시트, 캘린더, 내 이름, 설정 링크
 import * as C from '../core.js';
 import * as G from '../google.js';
-import { S, refreshSite, remindOn, persist, load, changed, people, allCats, colorOf, setColor, PALETTE, viewCals, writable, calDefault, myName, setMyName, today } from '../state.js';
+import { S, refreshSite, remindOn, targets, persist, load, changed, people, allCats, colorOf, setColor, PALETTE, viewCals, writable, calDefault, myName, setMyName, today } from '../state.js';
 import { $, $$, esc, toast, openDialog, closeDialog, dlgHead } from '../ui.js';
 import { store } from '../store.js';
 import { srcTag } from './rows.js';
+import { openEditor } from './editor.js';
 import { hasLogo, saveLogo, clearLogo } from '../logo.js';
 import { makeLink } from '../setup-link.js';
 import { planLayout, planItems, planTabs } from '../plan.js';
@@ -24,6 +25,7 @@ export function drawConnect() {
      <label class="check"><input type="checkbox" data-view="${esc(c.id)}" ${viewCals().includes(c) ? 'checked' : ''}><span>보기</span></label>${writable(c) ? `<label class="check"><input type="checkbox" data-calon="${esc(c.id)}" ${calDefault(c) ? 'checked' : ''}><span>기본 저장</span></label>` : ''}</li>`).join('') || '<li><p class="none">로그인하면 캘린더 목록이 나옵니다.</p></li>'}</ul></section>
    ${S.site.length ? `<section><h2>초등교사 홍지희 사이트</h2><p class="sub">사이트의 업무 화면이 이 브라우저에 읽어 둔 일정을 보기 전용으로 가져옵니다. 새 일정은 사이트의 업무 화면을 열면 들어옵니다.</p><ul class="conn">${S.site.map(s => `<li><div><b>${srcTag(s.id)}</b><small>${s.items.length}개${s.at ? `, ${new Date(s.at).toLocaleString('ko-KR', { month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit' })}에 읽음` : ''}</small></div><label class="check"><input type="checkbox" data-site="${esc(s.id)}" ${S.siteOff.includes(s.id) ? '' : 'checked'}><span>보기</span></label></li>`).join('')}</ul></section>` : ''}
    <section id="remind"><h2>마감 알림</h2><p class="sub">새 할 일을 캘린더에 저장하면 전날 오후 6시에 구글 캘린더가 알립니다. 폰에 구글 캘린더 앱이 있고 알림이 켜져 있어야 합니다. 시트에만 저장한 일은 알리지 않습니다.</p><label class="check"><input type="checkbox" id="remindon" ${remindOn() ? 'checked' : ''}><span>새 할 일에 알림 넣기</span></label></section>
+   ${S.trash.length ? `<section id="trash"><h2>최근 지운 일</h2><p class="sub">이 기기에서 지운 일 ${S.trash.length}개입니다. 20개까지 남습니다. ‘다시 쓰기’를 누르면 내용이 채워진 입력 창이 열립니다.</p><ul class="conn">${S.trash.map((x, i) => `<li><div><b>${esc(x.title)}</b><small>${[x.date && `${x.date.replace(/-/g, '. ')}.`, x.where.join(', ')].filter(Boolean).map(esc).join(', ')}</small></div><button class="btn" data-back="${i}">다시 쓰기</button></li>`).join('')}</ul><button class="link" id="trashno">목록 비우기</button></section>` : ''}
    <section id="drive"><h2>파일 저장</h2><p class="sub">공문이나 사진 원본을 내 구글 드라이브의 ‘T할일모아 파일’ 폴더에 저장하고, 할 일에서 바로 엽니다. 앱은 자기가 올린 파일만 볼 수 있습니다. 파일은 나만 볼 수 있고, 함께 쓰는 시트의 메모에는 주소만 적힙니다.</p><p class="sub">학생 이름 같은 개인정보가 있는 파일은 학교 지침을 먼저 확인하세요.</p>
      ${S.demo ? '<p class="sub">예시에서는 저장하는 흉내만 냅니다.</p>' : G.canDrive() ? `<p class="line">${S.driveErr ? '<b>아직 쓸 수 없습니다</b>' : '<b class="good">켜져 있습니다</b>'}${G.folderLink() ? `<a class="btn" href="${esc(G.folderLink())}" target="_blank" rel="noopener noreferrer">저장한 파일 보기</a>` : ''}<button class="btn" id="driveoff">끄기</button></p>` : '<button class="btn" id="driveon">파일 저장 켜기</button>'}${S.driveErr ? `<p class="msg bad" role="alert">${esc(S.driveErr)} <a href="https://console.cloud.google.com/apis/library/drive.googleapis.com" target="_blank" rel="noopener noreferrer">콘솔 열기</a></p><button class="btn" id="drivetry">다시 확인</button>` : ''}</section>
    <section><h2>내 이름</h2><p class="sub">담당 칸에 자동으로 들어가고, 담당 목록에서 맨 위에 나옵니다.</p><input id="myname" aria-label="내 이름" value="${esc(myName())}"></section>
@@ -34,6 +36,8 @@ export function drawConnect() {
      <button class="btn" id="share" ${S.sheets.length && !S.demo ? '' : 'disabled'}>설정 링크 복사</button>${S.demo ? '<p class="sub">예시 화면에서는 보낼 수 없습니다.</p>' : ''}</section>
    <section><h2>단축키</h2><p class="sub">N 새 할 일, / 찾기, ↑ ↓ 목록 이동, Enter 열기</p></section>
    ${S.demo ? '' : '<section><button class="btn" id="logout">로그아웃</button></section>'}`;
+  $$('[data-back]').forEach(b => { b.onclick = () => { const { where, at, ...draft } = S.trash[b.dataset.back]; openEditor({ draft, picked: targets().filter(t => t.on).map(t => t.id) }); }; });
+  if ($('#trashno')) $('#trashno').onclick = () => { S.trash = []; persist('trash', []); changed(); };
   $('#remindon').onchange = e => { persist('remind', e.target.checked); toast(e.target.checked ? '새 할 일에 전날 오후 6시 알림을 넣습니다.' : '이제 알림을 넣지 않습니다. 이미 넣은 알림은 그대로입니다.'); };
   if ($('#driveon')) $('#driveon').onclick = () => G.login(false, true);
   if ($('#driveoff')) $('#driveoff').onclick = () => { G.driveOff(); S.driveErr = ''; drawConnect(); toast('파일 저장을 껐습니다. 이미 저장한 파일은 드라이브에 그대로 있습니다.'); };

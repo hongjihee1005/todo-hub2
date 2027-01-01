@@ -6,10 +6,11 @@ import { canDrive, saveFile, AuthError } from '../google.js';
 import { store } from '../store.js';
 import { INFO, pic, join } from '../info.js';
 import { weekday } from '../core.js';
+import { undoAct } from './rows.js';
 import { $, $$, esc, toast, openDialog, closeDialog, dlgHead } from '../ui.js';
 
 let turn = 0, more = null; // more: 열려 있는 창에 파일을 더 넣는 함수
-export function openImporter({ files = [], picked = targets().filter(t => t.on).map(t => t.id) } = {}) {
+export function openImporter({ files = [], text = '', paste = false, picked = targets().filter(t => t.on).map(t => t.id) } = {}) {
   const ts = targets(); let rows = [], scan = false, saving = false; const kept = []; // 지금까지 고른 원본
   const el = openDialog(`${dlgHead('파일에서 할 일 만들기')}<form autocomplete="off" class="imp">
     <div class="pickers"><label class="btn cam" for="i-cam">${pic('camera')}사진 찍기</label><label class="btn" for="i-file">${pic('file')}파일 고르기</label></div><p class="sub">공문(HWPX, HWP), PDF, 워드, 사진을 읽습니다.<span class="pc"> 여기에 끌어 놓거나 화면 캡처를 붙여 넣어도 됩니다.</span></p><input type="file" id="i-cam" class="pick" accept="image/*" capture="environment"><input type="file" id="i-file" class="pick" accept="${ACCEPT}" multiple>
@@ -29,16 +30,18 @@ export function openImporter({ files = [], picked = targets().filter(t => t.on).
   const orig = () => { $('#i-orig').hidden = !kept.length; if (!$('#i-names')) return; const fs = [...new Set(rows.filter(r => r.on && !r.saved).map(fileOf).filter(Boolean))]; $('#i-names').textContent = fs.length ? `${fs.map(f => f.name).join(', ')}을(를) 저장합니다. 나만 볼 수 있습니다.` : ''; };
   const draw = () => {
     $('#i-list').innerHTML = rows.length ? `<ul class="ilist">${rows.map((r, n) => `<li class="${r.saved ? 'saved' : ''}" data-n="${n}"><input type="checkbox" data-f="on" aria-label="저장하기" ${r.on ? 'checked' : ''} ${r.saved ? 'disabled' : ''}><div><span class="it"><textarea rows="1" data-f="title" aria-label="할 일" maxlength="300" ${r.saved ? 'disabled' : ''}>${esc(r.title)}</textarea>${r.saved ? '' : `<button type="button" class="del" data-rm aria-label="목록에서 빼기" title="목록에서 빼기">✕</button>`}</span>
-      <span class="iw"><input type="date" data-f="date" aria-label="날짜" value="${esc(r.date)}" ${r.saved ? 'disabled' : ''}><b>${r.date ? `(${weekday(r.date)})` : ''}</b><input type="time" data-f="time" aria-label="시간" value="${esc(r.time)}" ${r.saved ? 'disabled' : ''}><span class="ie" ${r.time ? '' : 'hidden'}>~ <input type="time" data-f="end" aria-label="끝 시간" value="${esc(r.end)}" ${r.saved ? 'disabled' : ''}></span></span>${r.from ? `<small>${esc(r.from)}</small>` : ''}${r.saved ? '' : `<details ${r.open ? 'open' : ''}><summary>${esc(brief(r))}</summary><div class="im"><label>${pic('owner')}담당<input data-f="owner" list="i-owners" maxlength="60" value="${esc(r.owner ?? common('owner'))}"></label><label>${pic('cat')}분류<input data-f="cat" list="i-cats" maxlength="60" value="${esc(r.cat ?? common('cat'))}"></label>${Object.keys(INFO).filter(k => k !== 'file').map(k => `<label ${k === 'phone' ? '' : 'class="w"'}>${pic(k)}${INFO[k]}<input data-f="${k}" maxlength="500" value="${esc(r[k] || '')}"></label>`).join('')}<label class="w">${pic('memo')}메모<textarea rows="1" data-f="memo" maxlength="2000">${esc(r.memo)}</textarea></label></div></details>`}${r.warn ? `<small class="bad">${esc(r.warn)}</small>` : ''}${r.err ? `<small class="bad">${esc(r.err)}</small>` : ''}${r.saved ? '<small class="good">저장했습니다</small>' : ''}</div></li>`).join('')}</ul>` : '';
+      <span class="iw"><input type="date" data-f="date" aria-label="날짜" value="${esc(r.date)}" ${r.saved ? 'disabled' : ''}><b>${r.date ? `(${weekday(r.date)})` : ''}</b><input type="time" data-f="time" aria-label="시간" value="${esc(r.time)}" ${r.saved ? 'disabled' : ''}><span class="ie" ${r.time ? '' : 'hidden'}>~ <input type="time" data-f="end" aria-label="끝 시간" value="${esc(r.end)}" ${r.saved ? 'disabled' : ''}></span></span>${r.from ? `<small>${esc(r.from)}</small>` : ''}${r.saved ? '' : `<details ${r.open ? 'open' : ''}><summary>${esc(brief(r))}</summary><div class="im"><label>${pic('owner')}담당<input data-f="owner" list="i-owners" maxlength="60" value="${esc(r.owner ?? common('owner'))}"></label><label>${pic('cat')}분류<input data-f="cat" list="i-cats" maxlength="60" value="${esc(r.cat ?? common('cat'))}"></label>${Object.keys(INFO).filter(k => k !== 'file' && k !== 'roll').map(k => `<label ${k === 'phone' ? '' : 'class="w"'}>${pic(k)}${INFO[k]}<input data-f="${k}" maxlength="500" value="${esc(r[k] || '')}"></label>`).join('')}<label class="w">${pic('memo')}메모<textarea rows="1" data-f="memo" maxlength="2000">${esc(r.memo)}</textarea></label></div></details>`}${r.warn ? `<small class="bad">${esc(r.warn)}</small>` : ''}${r.err ? `<small class="bad">${esc(r.err)}</small>` : ''}${r.saved ? '<small class="good">저장했습니다</small>' : ''}</div></li>`).join('')}</ul>` : '';
     $('.ibar', fm).hidden = $('#i-save').hidden = $('#i-all').hidden = !rows.length; $$('.ilist textarea', fm).forEach(grow); count();
   };
   const grow = x => { x.style.height = 'auto'; x.style.height = x.scrollHeight + 'px'; };
-  const row = t => ({ ...t, from: t.memo, job: newJob() });
+  const row = t => ({ ...t, from: t.memo, memo: [t.memo, t.doc].filter(Boolean).join('\n'), job: newJob() });
+  // 날짜가 없는 공문은 제목으로 한 줄 만들어 날짜만 고르게 한다
+  const scan1 = t => { const r = findTasks(t, today()); if (!r.tasks.length && r.subject) { r.bare = true; r.tasks = [{ on: true, title: r.about, date: '', time: '', end: '', place: '', phone: '', url: '', memo: '', warn: '공문에서 날짜를 찾지 못했습니다. 날짜를 골라 주세요.' }]; } r.tasks.forEach(x => { x.doc = r.doc; }); return r; };
   const put = (ts, add, src) => { const old = add ? rows : []; rows = [...old, ...ts.filter(t => !old.some(r => r.title === t.title && r.date === t.date)).map(t => ({ ...row(t), src: t.src || src }))]; };
   const find = (text, more = [], add, src) => {
-    const { tasks } = findTasks(text, today()); put(tasks, add, src); draw();
-    const past = tasks.filter(t => t.date < today()).length;
-    step([tasks.length ? `할 일 ${tasks.length}개를 찾았습니다. 날짜를 확인하고 저장하세요.` : text.trim() ? '날짜가 적힌 할 일을 찾지 못했습니다. 아래 ‘읽은 글’에서 내용을 확인해 주세요.' : '글자를 찾지 못했습니다.', past && '지난 날짜와 날짜의 뜻이 분명하지 않은 것은 골라 두지 않았습니다.', scan && '사진은 글자를 잘못 읽을 수 있으니 날짜를 꼭 원본과 비교해 주세요.', ...more].filter(Boolean).join(' '));
+    const { tasks, bare } = scan1(text); put(tasks, add, src); draw();
+    const past = tasks.filter(t => t.date && t.date < today()).length;
+    step([bare ? '날짜가 적힌 할 일이 없어 공문 제목으로 한 줄을 만들었습니다.' : tasks.length ? `할 일 ${tasks.length}개를 찾았습니다. 날짜를 확인하고 저장하세요.` : text.trim() ? '날짜가 적힌 할 일을 찾지 못했습니다. 아래 ‘읽은 글’에서 내용을 확인해 주세요.' : '글자를 찾지 못했습니다.', past && '지난 날짜와 날짜의 뜻이 분명하지 않은 것은 골라 두지 않았습니다.', scan && '사진은 글자를 잘못 읽을 수 있으니 날짜를 꼭 원본과 비교해 주세요.', ...more].filter(Boolean).join(' '));
     if (text.trim()) { $('#i-src summary').textContent = '읽은 글 보기'; if (!tasks.length) $('#i-src').open = true; }
   };
   const read = async list => {
@@ -52,7 +55,7 @@ export function openImporter({ files = [], picked = targets().filter(t => t.on).
     // 파일마다 공문 제목이 다르므로 따로 찾아 합친다
     $('#i-text').value = [had, ...out].filter(Boolean).join('\n\n'); if (!out.length) { count(); return step(bad.join(' ')); }
     if (out.length === 1) return find(out[0], bad, true, from[0]);
-    const all = out.flatMap((t, i) => findTasks(t, today()).tasks.map(x => ({ ...x, src: from[i] }))); put(all, true); draw(); $('#i-src summary').textContent = '읽은 글 보기'; step([`파일 ${out.length}개에서 할 일 ${all.length}개를 찾았습니다. 날짜를 확인하고 저장하세요.`, ...bad].join(' '));
+    const all = out.flatMap((t, i) => scan1(t).tasks.map(x => ({ ...x, src: from[i] }))); put(all, true); draw(); $('#i-src summary').textContent = '읽은 글 보기'; step([`파일 ${out.length}개에서 할 일 ${all.length}개를 찾았습니다. 날짜를 확인하고 저장하세요.`, ...bad].join(' '));
   };
   $('#i-file').onchange = $('#i-cam').onchange = e => { read([...e.target.files]); e.target.value = ''; };
   $('#i-add').onclick = () => { rows.push(row({ on: true, title: '', date: today(), time: '', end: '', place: '', phone: '', url: '', memo: '' })); draw(); $$('[data-f=title]', fm).at(-1).focus(); };
@@ -76,9 +79,10 @@ export function openImporter({ files = [], picked = targets().filter(t => t.on).
       if (f) try { btn.textContent = '파일을 드라이브에 저장하는 중'; link = await saveFile(f); } catch (e) { if (e instanceof AuthError) S.needLogin = true; r.err = `파일을 드라이브에 저장하지 못했습니다. ${e.message}`; continue; }
       if (await runJob(r.job, { d: doc(r, link), to })) r.saved = true; else r.err = Object.values(r.job.errs).join(' / '); }
     lock.forEach(x => x.disabled = false); saving = false; const ok = todo.filter(r => r.saved).length; if (ok) load(); if (!fm.isConnected) return;
-    if (ok === todo.length) { delete fm.dataset.dirty; closeDialog(); toast(`할 일 ${ok}개를 저장했습니다.${S.demo ? ' 예시라서 실제 시트와 캘린더에는 들어가지 않습니다.' : ''}`); } else { draw(); msg.textContent = `${todo.length - ok}개를 저장하지 못했습니다. 다시 누르면 실패한 것만 저장합니다.`; }
+    if (ok === todo.length) { delete fm.dataset.dirty; closeDialog(); toast(`할 일 ${ok}개를 저장했습니다.${S.demo ? ' 예시라서 실제 시트와 캘린더에는 들어가지 않습니다.' : ''}`, undoAct(rows.filter(r => r.saved).map(r => r.job))); } else { draw(); msg.textContent = `${todo.length - ok}개를 저장하지 못했습니다. 다시 누르면 실패한 것만 저장합니다.`; }
   };
-  more = read; if (files.length) read(files);
+  more = read; if (text.trim()) { $('#i-text').value = text; find(text); }
+  if (files.length) read(files); else if (paste && !text.trim()) { $('#i-src').open = true; $('#i-text').focus(); step('복사한 글을 아래 칸에 붙여 넣고 ‘할 일 찾기’를 눌러 주세요.'); }
 }
 // 화면 어디에나 파일을 끌어 놓으면 연다
 export function watchDrop() {

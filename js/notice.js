@@ -130,5 +130,8 @@ export function findTasks(text, today) {
       out.push({ title, date, time, end, on, warn: odd ? `적힌 요일은 ‘${odd.wd}’인데 이 날짜는 ‘${weekday(odd.iso)}’요일입니다. 원본을 확인해 주세요.` : '', place: due ? '' : place, phone: findPhone(text) || phone, url: findUrl(text) || url, memo: text.slice(0, 200) });
     }
   });
-  return { subject, tasks: out.sort((a, b) => b.on - a.on || a.date.localeCompare(b.date)).slice(0, 60) };
+  // 결과 보고의 ‘관련’ 칸과 원문 찾기에 쓰도록 공문 제목과 문서번호를 남긴다
+  const no = sent.match(/^시행\s*:?\s*([^()]*?-\s*\d+)/)?.[1].replace(/\s*-\s*/, '-').trim() || '', day = findDates(sent, today).find(d => d.full)?.iso;
+  const doc = subject && `공문: ${subject}${no ? ` (${[no, day && dot(day)].filter(Boolean).join(', ')})` : ''}`;
+  return { subject, about: tidy(about).slice(0, 120), doc, tasks: out.sort((a, b) => b.on - a.on || a.date.localeCompare(b.date)).slice(0, 60) };
 }

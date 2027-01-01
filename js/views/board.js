@@ -4,6 +4,7 @@ import { addDays, dayDiff, fromISO } from '../core.js';
 import { $, esc } from '../ui.js';
 import { list, md, dateText } from './rows.js';
 import { openShare } from './share.js';
+import { openBulk } from './bulk.js';
 import { mountDay, drawDay, dayShown, openTimes, isSoon } from './day.js';
 
 export function mountWeek(root) {
@@ -12,11 +13,12 @@ export function mountWeek(root) {
   S.q = ''; mountDay($('#day'));
   $('#q').oninput = e => { S.q = e.target.value; drawBoard(); };
   $('#find').onclick = () => { const q = $('#q'); q.hidden = !q.hidden; $('#find').setAttribute('aria-expanded', !q.hidden); if (q.hidden) { S.q = q.value = ''; drawBoard(); } else q.focus(); };
-  $('#board').onclick = e => { if (e.target.dataset.tt) return openTimes(); if (e.target.id === 'share-week') return openShare(); if (e.target.id === 'far') { S.far = true; drawBoard(); } if (e.target.id === 'fdone') { S.done = !S.done; drawWeek(); $('#fdone').focus({ preventScroll: true }); } };
+  $('#board').onclick = e => { if (e.target.dataset.tt) return openTimes(); if (e.target.id === 'share-week') return openShare(); if (e.target.id === 'bulk') return openBulk({ q: S.q }); if (e.target.id === 'year') { e.target.disabled = true; e.target.textContent = '불러오는 중입니다'; return void ensureRange(yearAgo(), S.to); } if (e.target.id === 'far') { S.far = true; drawBoard(); } if (e.target.id === 'fdone') { S.done = !S.done; drawWeek(); $('#fdone').focus({ preventScroll: true }); } };
   // 위아래 화살표로 목록을 훑는다
   $('#board').onkeydown = e => { const n = { ArrowDown: 1, ArrowUp: -1 }[e.key]; if (!n || !e.target.matches('.open')) return; const all = [...$('#board').querySelectorAll('.open')], x = all[all.indexOf(e.target) + n]; if (x) { e.preventDefault(); x.focus(); } };
   drawWeek(); ensureRange(addDays(S.calDay, -7), addDays(S.calDay, 8));
 }
+const yearAgo = () => addDays(today(), -400);
 export function drawWeek() { drawDay(); drawBoard(); }
 const order = (a, b) => a.done - b.done || (a.date || '9').localeCompare(b.date || '9') || byTime(a, b);
 
@@ -26,7 +28,7 @@ function drawBoard() {
   $('#head').textContent = S.q.trim() ? '찾은 할 일' : title;
   if (S.loading && !S.at) return void ($('#board').innerHTML = '<p class="none">불러오는 중입니다.</p>');
   let html = '', more = 0;
-  if (S.q.trim()) html = `<p class="sub">완료한 일도 함께 찾습니다. 캘린더는 ${md(S.from)}부터 ${md(S.to)}까지 불러온 일정에서 찾습니다.${S.who ? ` 지금은 ‘${esc(S.who)}’만 봅니다.` : ''}</p>` + (gs.length ? list(gs) : '<p class="none">찾는 할 일이 없습니다. 다른 말로 찾아 보세요.</p>');
+  if (S.q.trim()) html = `<p class="sub">완료한 일도 함께 찾습니다. 캘린더는 ${S.from.slice(0, 4) < t.slice(0, 4) ? S.from.slice(0, 4) + '년 ' : ''}${md(S.from)}부터 ${md(S.to)}까지 불러온 일정에서 찾습니다.${S.who ? ` 지금은 ‘${esc(S.who)}’만 봅니다.` : ''}</p>` + (gs.length ? list(gs) : '<p class="none">찾는 할 일이 없습니다. 다른 말로 찾아 보세요.</p>') + (S.from > yearAgo() ? `<button class="link" id="year" ${S.loading ? 'disabled' : ''}>지난 1년에서도 찾기</button>` : '');
   else {
     const late = [], soon = [], days = new Map(), next = [];
     for (const g of gs) {
@@ -41,5 +43,5 @@ function drawBoard() {
     const all = [...days].sort(([a], [b]) => a.localeCompare(b)), near = soon.length ? `<section class="p-soon"><h3>곧 마감</h3>${list(soon, 'soon')}</section>` : '', week = show(all.filter(([d]) => d <= t)) + near + show(all.filter(([d]) => d > t));
     html = part('past', '밀린 일', late) + (week || `<p class="none">이 주에는 ${dayShown() ? '다른 날' : '남은'} 할 일이 없습니다.</p>`) + (next.length || more ? '<h2 class="up">다가오는 업무</h2>' : '') + (next.length ? `<div class="p-next">${list(next)}</div>` : '');
   }
-  $('#board').innerHTML = html + `<div class="foot">${more ? `<button class="link" id="far">그 뒤 업무 ${more}개 더 보기</button>` : ''}<button class="link" id="fdone">${S.done ? '완료한 일 숨기기' : '완료한 일도 보기'}</button><button class="link" id="share-week">한 주 업무 복사</button>${S.fold && !S.full && !S.q.trim() ? '<button class="link" data-tt="1">시간표로 보기</button>' : ''}</div>`;
+  $('#board').innerHTML = html + `<div class="foot">${more ? `<button class="link" id="far">그 뒤 업무 ${more}개 더 보기</button>` : ''}<button class="link" id="fdone">${S.done ? '완료한 일 숨기기' : '완료한 일도 보기'}</button><button class="link" id="share-week">업무 복사</button><button class="link" id="bulk">여러 일 함께 옮기기</button>${S.fold && !S.full && !S.q.trim() ? '<button class="link" data-tt="1">시간표로 보기</button>' : ''}</div>`;
 }

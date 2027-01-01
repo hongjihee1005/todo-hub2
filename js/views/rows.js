@@ -1,8 +1,8 @@
 // 할 일 한 줄. 할 일 화면과 달력 화면이 함께 쓴다
-import { S, sourceOf, setDone, writesDone, today, owners, catOf, colorFor } from '../state.js';
-import { weekday, fromISO, dayDiff, time12, span12 } from '../core.js';
+import { S, undoJobs, sourceOf, setDone, writesDone, today, owners, catOf, colorFor } from '../state.js';
+import { addDays, weekday, fromISO, dayDiff, time12, span12 } from '../core.js';
 import { esc, toast } from '../ui.js';
-import { infoOf, actions, pic } from '../info.js';
+import { split, join, readRoll, writeRoll, freshRoll, infoOf, actions, pic } from '../info.js';
 export const md = iso => { const [, m, d] = iso.split('-').map(Number); return `${m}월 ${d}일`; };
 export const dateText = iso => `${md(iso)} (${weekday(iso)})`;
 export const dayClass = iso => ['sun', '', '', '', '', '', 'sat'][fromISO(iso).getDay()];
@@ -22,16 +22,24 @@ function when(g, short) {
   return [`${+g.date.slice(5, 7)}/${+g.date.slice(8)} (${weekday(g.date)})${c ? ' ' + c : ''}`, ''];
 }
 const check = g => g.canDone ? `<label class="tick"><input type="checkbox" data-done="${esc(g.id)}" ${g.done ? 'checked' : ''} aria-label="${esc(g.title)} 완료"></label>` : '<span class="tick"></span>';
+const rollText = g => { const r = infoOf(g).roll; return r && (r.left.length ? `미제출 ${r.left.length}명` : '모두 냄'); };
 const place = g => { const p = infoOf(g).place; return p ? ` <span class="pl">${pic('place')}${esc(p)}</span>` : ''; };
 // 낮은 줄에는 단추 대신 작은 그림만 둔다. 누르면 수정 창에서 걸거나 열 수 있다
 const glyph = g => { const i = infoOf(g), s = (i.phone ? pic('phone') : '') + (i.url ? pic('url') : '') + (i.file ? pic('file') : ''); return s && `<span class="gl">${s}</span>`; };
 // 시간표에 놓는 칸
 export const block = (g, pos, small, slim) => `<div class="blk tint ${g.done ? 'done' : ''} ${small ? 'small' : ''} ${slim ? 'slim' : ''}" style="--c:${colorFor(g)};${pos}">${g.canDone ? check(g) : ''}<button class="open" data-open="${esc(g.id)}"><span class="t">${esc(g.title)}</span><span class="o">${[tag(g), esc(clock(g))].filter(Boolean).join(', ')}${place(g)}</span></button></div>`;
 export function row(g, short) {
-  const [w, cls] = when(g, short), acts = actions(infoOf(g), g.title), notes = [g.until && `${dateText(g.until)}까지`, g.partial && '일부만 완료'].filter(Boolean);
+  const [w, cls] = when(g, short), acts = actions(infoOf(g), g.title), notes = [g.until && `${dateText(g.until)}까지`, g.partial && '일부만 완료', !g.done && g.state, rollText(g)].filter(Boolean);
   return `<li class="item tint ${g.done ? 'done' : ''} ${acts ? 'has' : ''}" style="--c:${colorFor(g)}">${check(g)}
     <button class="open" data-open="${esc(g.id)}" title="${esc(g.items.map(i => sourceOf(i.src).name).join(', '))}"><span class="t">${esc(g.title)}${notes.map(x => ` <small>${esc(x)}</small>`).join('')}${place(g)}${glyph(g)}</span><span class="o">${tag(g)}</span><span class="w ${cls}">${esc(w)}</span></button>${acts ? `<span class="acts">${acts}</span>` : ''}</li>`;
 }
+// 지난 일을 새로 쓸 때의 내용. 반년이 넘은 일은 올해 같은 주 같은 요일로, 아니면 날짜를 비운다. 회수표는 처음부터 다시 센다
+export function again(g) {
+  const m = split(g.memo), r = readRoll(m.roll), far = g.date && dayDiff(g.date, today()) > 180; let date = far ? g.date : ''; while (date && date < today()) date = addDays(date, 364);
+  return { title: g.title, date, time: g.time, end: g.end, owner: g.owner, cat: g.cat, memo: r ? join({ ...m, roll: writeRoll(freshRoll(r.n)) }) : g.memo, done: false };
+}
+// 저장 알림에 붙이는 ‘되돌리기’
+export const undoAct = (jobs, after) => ({ label: '되돌리기', ms: 12000, run: async () => { toast('되돌리는 중입니다.'); const bad = await undoJobs(jobs); toast(bad.length ? bad.join(' / ') : '방금 저장한 것을 되돌렸습니다.'); if (!bad.length) after?.(); } });
 export const list = (gs, short) => `<ul class="list">${gs.map(g => row(g, short)).join('')}</ul>`;
 
 export async function tick(id, done, box) {

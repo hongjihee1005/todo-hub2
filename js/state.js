@@ -6,6 +6,7 @@ import { readSite, siteSources, siteItems } from './site.js';
 import * as G from './google.js';
 import { store } from './store.js';
 import { repeatError } from './repeat.js';
+import { diffItems } from './news.js';
 
 export const today = () => C.toISO(new Date());
 // 담당자 색. 흰 글자가 잘 읽히는 색만 쓰고, 빨강은 밀린 일에만 쓰려고 뺐다
@@ -15,8 +16,9 @@ export const S = {
   items: [], groups: [], errors: [], loading: false, at: null, needLogin: false,
   from: C.addDays(today(), -31), to: C.addDays(today(), 93),
   view: 'week', by: store.get('by', 'owner'), month: today().slice(0, 7), calDay: today(),
-  q: '', done: false, who: store.get('who', store.get('mineOnly') ? store.get('myName', '') : ''), colors: store.get('colors', {}), far: false, full: false, fold: store.get('fold', true), marks: {}, pend: {}, site: [], siteOff: store.get('siteOff', []),
+  q: '', done: false, who: store.get('who', store.get('mineOnly') ? store.get('myName', '') : ''), colors: store.get('colors', {}), far: false, full: false, fold: store.get('fold', true), marks: {}, pend: {}, site: [], siteOff: store.get('siteOff', []), news: store.get('news', []), trash: store.get('trash', []), span: null,
 };
+const quiet = new Set(); // 방금 이 앱에서 바꾼 곳. 내가 바꾼 것은 ‘바뀐 일’로 알리지 않는다
 S.marks = store.get('marks', {}); S.pend = store.get('pend', {});
 { const old = M.upgrade(S.marks, S.sheets); if (Object.keys(old).length) { S.marks = old; S.pend = { ...old, ...S.pend }; store.set('marks', S.marks); store.set('pend', S.pend); } }
 const keyOf = i => M.markKey(i, S.sheets.find(s => s.id === i.src)?.ssId), marked = i => keyOf(i) in S.marks;
@@ -62,7 +64,7 @@ export const targets = () => [
 /* ---------- 불러오기 ---------- */
 let loadNo = 0;
 export async function load() {
-  const no = ++loadNo, errors = []; S.loading = true; changed();
+  const no = ++loadNo, errors = [], mute = [...quiet], range = [S.from, S.to]; S.loading = true; changed();
   const fail = (name, e) => { if (e instanceof G.AuthError) S.needLogin = true; else errors.push((name ? name + ': ' : '') + e.message); return []; };
   try {
     S.cals = await G.listCalendars();
@@ -73,11 +75,21 @@ export async function load() {
     for (const [ssId, cfgs] of books) jobs.push(loadBook(ssId, cfgs, fail));
     const items = (await Promise.all(jobs)).flat();
     if (no !== loadNo) return;
-    S.items = items.concat(fromSite()); S.at = Date.now();
-    if (!S.demo) store.set('cache', { items, cals: S.cals, at: S.at });
+    addNews(items, mute, range); mute.forEach(s => quiet.delete(s));
+    S.items = items.concat(fromSite()); S.at = Date.now(); S.span = range;
+    if (!S.demo) store.set('cache', { items, cals: S.cals, at: S.at, span: range });
   } catch (e) { if (no !== loadNo) return; fail('', e); }
   S.errors = errors; S.loading = false; S.groups = C.groupItems(S.items, marked); changed();
 }
+// 함께 쓰는 시트와 캘린더에서 지난번과 달라진 일을 모아 둔다. 내 캘린더와 ‘내 문서’는 내가 바꾼 것이라 뺀다
+function addNews(items, mute, range) {
+  if (!S.span) return;
+  const mine = new Set([...S.sheets.filter(s => s.mine).map(s => s.id), ...S.cals.filter(c => c.primary).map(c => 'cal:' + c.id), ...mute]), of = (xs, s) => xs.filter(i => i.src === s), srcs = [...new Set(items.map(i => i.src))].filter(s => !mine.has(s));
+  const from = range[0] > S.span[0] ? range[0] : S.span[0], to = range[1] < S.span[1] ? range[1] : S.span[1];
+  const add = srcs.flatMap(src => { const old = of(S.items, src); return old.length ? diffItems(old, of(items, src), { from, to, today: today() }).map(x => ({ ...x, src })) : []; });
+  if (add.length) { S.news = [...add, ...S.news].slice(0, 50); persist('news', S.news); }
+}
+export const clearNews = () => { S.news = []; persist('news', []); changed(); };
 async function loadBook(ssId, cfgs, fail) {
   try {
     const info = await G.sheetInfo(ssId), live = [];
@@ -93,8 +105,8 @@ async function loadBook(ssId, cfgs, fail) {
     return items.concat(rest.flatMap(([c, t, rows]) => G.headerChanged(rows, c) ? fail(c.name, new Error('열 구성이 바뀌었습니다. 연결 화면에서 열을 다시 연결해 주세요.')) : C.rowsToItems(rows, t.merges, c)));
   } catch (e) { return cfgs.flatMap(c => fail(c.name, e)); }
 }
-export function restoreCache() { const c = store.get('cache'); if (c && store.get('email')) { S.items = c.items; S.cals = c.cals; S.at = c.at; S.groups = C.groupItems(S.items, marked); } }
-export function ensureRange(from, to) { if (from >= S.from && to <= S.to) return; if (from < S.from) S.from = from; if (to > S.to) S.to = to; load(); }
+export function restoreCache() { const c = store.get('cache'); if (c && store.get('email')) { S.items = c.items; S.cals = c.cals; S.at = c.at; S.span = c.span || null; S.groups = C.groupItems(S.items, marked); } }
+export function ensureRange(from, to) { if (from >= S.from && to <= S.to) return Promise.resolve(); if (from < S.from) S.from = from; if (to > S.to) S.to = to; return load(); }
 
 /* ---------- 고르기 ---------- */
 export const covers = (g, day) => !!g.date && (g.date === day || (!!g.until && g.date <= day && day <= g.until));
@@ -110,20 +122,24 @@ export const byTime = (a, b) => a.time.localeCompare(b.time) || a.title.localeCo
 // 새 할 일을 캘린더에 넣을 때 전날 오후 6시 알림을 함께 넣을지
 export const remindOn = () => store.get('remind', true);
 // 저장 작업 하나. 실패하면 같은 job을 다시 돌려 실패한 곳만 저장한다
-export const newJob = () => ({ eventId: crypto.randomUUID().replace(/-/g, ''), ok: new Set(), tries: 0, errs: {} });
+export const newJob = () => ({ eventId: crypto.randomUUID().replace(/-/g, ''), ok: new Set(), tries: 0, errs: {}, undo: [] });
 export async function runJob(job, { d, ch = {}, edits = [], to = [] }, onStatus = () => {}) {
   job.errs = {};
   const run = async (id, f) => {
     if (job.ok.has(id)) return; onStatus(id, '저장 중');
-    try { await f(); job.ok.add(id); onStatus(id, '저장됨'); }
+    try { const u = await f(); if (u) job.undo.unshift([id, u]); quiet.add(id); job.ok.add(id); onStatus(id, '저장됨'); }
     catch (e) { if (e instanceof G.AuthError) S.needLogin = true; job.errs[id] = e.message; onStatus(id, '실패'); }
   };
   // 같은 파일의 두 탭에 동시에 쓰지 않도록 차례로 저장한다
   for (const i of edits) await run(i.src, () => patchItem(i, ch));
-  for (const t of to) await run(t.id, () => t.kind === 'cal' ? G.createEvent(t.cal.id, { ...d, remind: d.remind ?? remindOn() }, job.eventId, t.cal.defaults) : G.appendRow(t.cfg, d, job.tries > 0));
+  for (const t of to) await run(t.id, async () => { if (t.kind === 'cal') { await G.createEvent(t.cal.id, { ...d, remind: d.remind ?? remindOn() }, job.eventId, t.cal.defaults); return () => G.deleteEvent(t.cal.id, { eventId: job.eventId }); } return G.appendRow(t.cfg, d, job.tries > 0); });
   job.tries++;
   return !Object.keys(job.errs).length;
 }
+// 되돌리는 함수들을 차례로 부르고, 하지 못한 까닭을 돌려준다
+async function undoAll(list) { const bad = []; for (const [src, u] of list) try { await u(); quiet.add(src); } catch (e) { if (e instanceof G.AuthError) S.needLogin = true; bad.push(`${sourceOf(src).name}: ${e.message}`); } await load(); return bad; }
+// 방금 추가한 것을 되돌린다
+export const undoJobs = jobs => undoAll([...jobs].reverse().flatMap(j => j.undo.splice(0)));
 export function validate(d, hasCal) {
   if (!d.title) return '할 일을 적어 주세요.';
   if (!d.date && hasCal) return '캘린더에 저장하려면 날짜가 필요합니다.';
@@ -141,6 +157,16 @@ const patchItem = (i, ch) => i.kind === 'cal' ? G.patchEvent(i.src.slice(4), i, 
 export const same = g => S.groups.find(x => x.items.some(i => g.items.some(j => i.src === j.src && (i.eventId ? i.eventId === j.eventId : i.row === j.row))));
 export const canMove = g => !!g.date && !g.done && g.items.every(i => i.canEdit && !i.dateMerged);
 export async function moveTo(g, date) { const job = newJob(); await runJob(job, { d: {}, ch: { date }, edits: g.items }); await load(); return Object.entries(job.errs).map(([id, m]) => `${sourceOf(id).name}: ${m}`); }
+// 여러 일의 날짜를 차례로 옮긴다. plan: [[할 일, 새 날짜]]
+export async function moveMany(plan, step = () => {}) {
+  const errs = [], done = []; let n = 0;
+  const run = async (g, date) => { const job = newJob(); await runJob(job, { d: {}, ch: { date }, edits: g.items }); if (job.ok.size) done.push([g, g.date]); errs.push(...Object.entries(job.errs).map(([id, m]) => `‘${g.title}’ ${sourceOf(id).name}: ${m}`)); };
+  for (const [g, date] of plan) { step(++n); await run(g, date); }
+  await load(); const back = done.splice(0);
+  return { errs: errs.splice(0), undo: back.length ? async () => { for (const [g, old] of back) for (const i of g.items) { const x = S.items.find(j => j.src === i.src && (i.eventId ? i.eventId === j.eventId : i.row === j.row)); if (!x) errs.push(`‘${g.title}’ 항목을 찾지 못했습니다.`); else if (x.date !== i.date && i.date) await run({ ...g, items: [x] }, i.date); } await load(); return errs; } : null };
+}
+// 내 것이 아닌 시트의 이름들. 원본을 바꾸기 전에 알리는 데 쓴다
+export const others = items => [...new Set(items.filter(i => i.kind === 'sheet' && !S.sheets.find(s => s.id === i.src)?.mine).map(i => sourceOf(i.src).name))];
 // 지우기는 내 것에서만: 내가 주인인 캘린더와 ‘내 문서’로 켠 시트
 export const canDelete = i => i.kind === 'cal' ? i.canEdit && S.cals.find(c => 'cal:' + c.id === i.src)?.accessRole === 'owner' : i.canEdit && !i.plan && !i.site && !!S.sheets.find(s => s.id === i.src)?.mine;
 // 이날부터 뒤의 반복: 캘린더는 반복 일정, 시트는 같은 시트에서 제목이 같은 행
@@ -150,14 +176,18 @@ export function seriesOf(g) {
   return cals.length || rows.length ? { cals, rows, rest: mine.filter(i => !cals.includes(i) && !rows.includes(i)) } : null;
 }
 // 지우고 { errs, undo }를 돌려준다. undo를 부르면 지운 것을 되살린다
-export async function removeTask(items, series) {
+export async function removeTask(items, series, g) {
   const errs = [], undos = [], run = async (src, f) => { try { const u = await f(); if (u) undos.unshift([src, u]); } catch (e) { if (e instanceof G.AuthError) S.needLogin = true; errs.push(`${sourceOf(src).name}: ${e.message}`); } };
   const books = new Map(), list = series ? [...series.rest, ...series.rows] : items;
   for (const i of series?.cals || []) await run(i.src, () => G.cutSeries(i.src.slice(4), i));
   for (const i of list) if (i.kind === 'cal') await run(i.src, async () => { await G.deleteEvent(i.src.slice(4), i); return () => G.restoreEvent(i.src.slice(4), i); }); else books.set(i.src, [...(books.get(i.src) || []), i]);
   for (const [src, xs] of books) await run(src, () => G.deleteRows(S.sheets.find(s => s.id === src), xs));
+  undos.forEach(([src]) => quiet.add(src));
+  // 나중에 다시 쓸 수 있게 이 기기에 내용을 남긴다
+  const kept = undos.length && g && { title: g.title, date: g.date, time: g.time, end: g.end, owner: g.owner, cat: g.cat, memo: g.memo, where: undos.map(([s]) => sourceOf(s).name), at: Date.now() }, setTrash = xs => { S.trash = xs; persist('trash', xs); };
+  if (kept) setTrash([kept, ...S.trash].slice(0, 20));
   await load();
-  return { errs, undo: undos.length ? async () => { const bad = []; for (const [src, u] of undos) try { await u(); } catch (e) { if (e instanceof G.AuthError) S.needLogin = true; bad.push(`${sourceOf(src).name}: ${e.message}`); } await load(); return bad; } : null };
+  return { errs, undo: undos.length ? async () => { const bad = await undoAll(undos); if (!bad.length) setTrash(S.trash.filter(x => x !== kept)); return bad; } : null };
 }
 // ‘내 문서’로 켠 시트의 일인지. 주인은 앱이 알 수 없어 쓰는 사람이 설정에서 켠다
 export const writesDone = i => i.kind === 'sheet' && i.canDone && !!S.sheets.find(s => s.id === i.src)?.mine;

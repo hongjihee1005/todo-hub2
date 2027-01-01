@@ -9,11 +9,19 @@ export function toast(msg, action) { // action: { label, run, ms }
   if (action) $('button', t).onclick = () => { t.className = ''; action.run(); };
   t.className = 'on'; clearTimeout(timer); timer = setTimeout(() => t.className = '', action ? action.ms || 7000 : 4000);
 }
+// 다른 글을 쓰기 시작하면 알림을 치운다. 오래 남는 ‘되돌리기’ 알림이 단추를 가리지 않게 한다
+document.addEventListener('input', e => { if (e.target.matches('input:not([type=checkbox]),textarea') && $('#toast button')) $('#toast').className = ''; });
 // kind: 'side'(수정 창) | 'wide'(열 연결)
 export function openDialog(html, kind = 'side') {
   const d = $('#dialog'); d.className = kind; d.innerHTML = `<div class="dlg">${html}</div>`;
   if (!d.open) d.showModal(); d.scrollTop = 0; return $('.dlg', d);
 }
+// 예/아니요를 묻는다. 닫으면 아니요로 본다
+export const ask = (title, html, yes) => new Promise(done => {
+  let v = false; const el = openDialog(`<h2>${esc(title)}</h2>${html}<div class="askb"><button class="btn" data-n>취소</button><button class="btn main" data-y>${esc(yes)}</button></div>`, 'small');
+  $('#dialog').addEventListener('close', () => done(v), { once: true });
+  $('[data-n]', el).onclick = () => closeDialog(); $('[data-y]', el).onclick = () => { v = true; closeDialog(); }; $('[data-y]', el).focus();
+});
 // 고치던 내용이 있으면 한 번 알리고, 다시 닫으면 버린다
 export function closeDialog(e) {
   const d = $('#dialog'), f = $('form[data-dirty]', d);
