@@ -61,7 +61,8 @@ async function startDemo() {
 }
 function welcome(err) {
   $('#app').innerHTML = `<div class="welcome"><h1>캘린더와 여러 시트의 할 일을 한 화면에 모아 봅니다</h1><p>새로 쓴 일은 내가 정한 한 곳에 저장하고, 완료 표시까지 한 번에 합니다.</p>${err ? `<p class="warn">${esc(err)}</p>` : ''}
-    <button class="btn main" data-act="login">구글로 로그인</button> <button class="btn" data-act="demo">예시로 둘러보기</button></div>`;
+    <button class="btn main" data-act="login">구글로 로그인</button> <button class="btn" data-act="demo">예시로 둘러보기</button>
+    <p class="wlinks"><a href="https://hongjihee1005.github.io/hong_teacher/work/todo/index.html">처음 사용 안내</a><a href="privacy.html">개인정보 안내</a></p></div>`;
 }
 // 켜 둔 채 자정이 지나면 오늘로 넘어간다. 다른 날을 보고 있었으면 그대로 둔다
 let day = today();
