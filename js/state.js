@@ -12,7 +12,7 @@ export const S = {
   items: [], groups: [], errors: [], loading: false, at: null, needLogin: false,
   from: C.addDays(today(), -31), to: C.addDays(today(), 93),
   view: 'week', by: store.get('by', 'owner'), month: today().slice(0, 7), calDay: today(),
-  q: '', done: false, who: store.get('who', store.get('mineOnly') ? store.get('myName', '') : ''), colors: store.get('colors', {}), far: false, full: false, fold: store.get('fold', false),
+  q: '', done: false, who: store.get('who', store.get('mineOnly') ? store.get('myName', '') : ''), colors: store.get('colors', {}), far: false, full: false, fold: store.get('fold', false), marks: store.get('marks', {}),
 };
 let listener = () => {};
 export const onChange = f => { listener = f; };
@@ -67,7 +67,7 @@ export async function load() {
     S.items = items; S.at = Date.now();
     if (!S.demo) store.set('cache', { items, cals: S.cals, at: S.at });
   } catch (e) { if (no !== loadNo) return; fail('', e); }
-  S.errors = errors; S.loading = false; S.groups = C.groupItems(S.items); changed();
+  S.errors = errors; S.loading = false; S.groups = C.groupItems(S.items, S.marks); changed();
 }
 async function loadBook(ssId, cfgs, fail) {
   try {
@@ -84,7 +84,7 @@ async function loadBook(ssId, cfgs, fail) {
     return items.concat(rest.flatMap(([c, t, rows]) => G.headerChanged(rows, c) ? fail(c.name, new Error('열 구성이 바뀌었습니다. 연결 화면에서 열을 다시 연결해 주세요.')) : C.rowsToItems(rows, t.merges, c)));
   } catch (e) { return cfgs.flatMap(c => fail(c.name, e)); }
 }
-export function restoreCache() { const c = store.get('cache'); if (c && store.get('email')) { S.items = c.items; S.cals = c.cals; S.at = c.at; S.groups = C.groupItems(S.items); } }
+export function restoreCache() { const c = store.get('cache'); if (c && store.get('email')) { S.items = c.items; S.cals = c.cals; S.at = c.at; S.groups = C.groupItems(S.items, S.marks); } }
 export function ensureRange(from, to) { if (from >= S.from && to <= S.to) return; if (from < S.from) S.from = from; if (to > S.to) S.to = to; load(); }
 
 /* ---------- 고르기 ---------- */
@@ -125,6 +125,11 @@ export const same = g => S.groups.find(x => x.items.some(i => g.items.some(j => 
 export const canMove = g => !!g.date && !g.done && g.items.every(i => i.canEdit && !i.dateMerged);
 export async function moveTo(g, date) { const job = newJob(); await runJob(job, { d: {}, ch: { date }, edits: g.items }); await load(); return Object.entries(job.errs).map(([id, m]) => `${sourceOf(id).name}: ${m}`); }
 export async function setDone(g, done) {
+  if (g.local) { // 이 기기에만 기억한다. 1년 넘은 표시는 지운다
+    const m = Object.fromEntries(Object.entries(S.marks).filter(([, t]) => t > Date.now() - 4e10));
+    for (const i of g.items) if (done) m[C.markKey(i)] = Date.now(); else delete m[C.markKey(i)];
+    S.marks = m; persist('marks', m); S.groups = C.groupItems(S.items, m); changed(); return [];
+  }
   const errs = [];
   for (const i of g.items.filter(i => i.canDone && i.done !== done)) try { await patchItem(i, { done }); } catch (e) { if (e instanceof G.AuthError) S.needLogin = true; errs.push(`${sourceOf(i.src).name}: ${e.message}`); }
   await load(); return errs;

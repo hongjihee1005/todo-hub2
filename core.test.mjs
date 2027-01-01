@@ -56,3 +56,10 @@ test('분류와 담당: 시트 열, 캘린더 저장 값', () => {
   const j = c.eventToItem({ ...ev, extendedProperties: undefined }, cal); a.deepEqual([j.owner, j.memo, j.cat], ['', '담당: 김하늘\n메모', '']); // 남이 만든 일정의 설명은 건드리지 않는다
   const sheet = { src: 's', kind: 'sheet', row: 2, title: '회의', date: '2026-03-05', owner: '이바다', cat: '' }, g = c.groupItems([i, sheet]); a.equal(g.length, 1); a.equal(g[0].owner, '이바다'); a.equal(g[0].cat, '예산');
 });
+
+test('앱에서만 하는 완료 표시', () => {
+  const i = { src: 's', kind: 'sheet', row: '1.3', title: '신정', date: '2027-01-01', time: '', owner: '', canDone: false, done: false }, m = { [c.markKey(i)]: 1 };
+  const g = c.groupItems([i])[0]; a.ok(g.canDone && g.local && !g.done && !g.tracked);
+  a.ok(c.groupItems([{ ...i, row: '1.9' }], m)[0].done, '줄이 밀려도 유지'); a.ok(!c.groupItems([{ ...i, date: '2027-01-02' }], m)[0].done);
+  const k = c.groupItems([i, { ...i, src: 'cal:x', canDone: true }], m)[0]; a.ok(!k.local && !k.done, '적을 곳이 있으면 그곳을 따른다');
+});
