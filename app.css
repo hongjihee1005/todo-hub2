@@ -529,3 +529,16 @@ html:not(.wide) .month>.mh{box-shadow:inset 0 -4px var(--wood);padding-bottom:10
 .blks{z-index:1}
 @media (min-width:621px){html:not(.wide) #qbox .qopen{width:auto}html:not(.wide) #turn{order:5;margin:0 -12px 0 0}html:not(.wide) .menu :is(.views a,.tools a,.dd){display:flex;align-items:center;gap:6px;width:auto;padding:0 9px}html:not(.wide) .menu em,html:not(.wide) .menu .views em{display:block;font-size:.9375rem}}
 @media (max-width:620px){body:has(.dd[aria-expanded=true]) #fab{display:none}:root[data-size=xl] #late:not([hidden])+#soon{display:none}}
+/* 한 번 더 다듬기: 선과 그림을 줄이고, 칠판 아래에 설정을 붙박고, 오늘 칸을 한 장으로 */
+.wide .m-week #qbox,.wide main.m-week #qbox,.wide main.m-month #qbox{max-width:none}
+.wide .v-week #wmenu{gap:22px}.wide #wmenu .pic{display:none}
+.wide #people:not([hidden]){display:grid;grid-template-columns:1fr 1fr;gap:0}.wide #people button{min-height:2rem;font-size:.9375rem}.wide #people :is(hr,[data-who=""]){grid-column:1/-1}.wide #people [aria-pressed=true]::after{padding-left:6px}
+.wide .top{flex-direction:column;flex-wrap:nowrap;align-items:stretch;padding-bottom:0}.wide .brand{flex:none}.wide #turn{position:absolute;top:16px;right:18px;margin:0}.wide .top{position:relative}
+.wide #wday{flex:none;margin-top:14px}.wide .menu{flex:1 0 auto}.wide .menu .tools{position:sticky;bottom:0;margin-top:auto;padding:8px 0 10px;background:var(--wall)}
+.wide #strip{border-bottom:0}.wide #strip button{padding-bottom:6px}
+.wide .plan{align-items:stretch}.plan section{min-height:12rem;padding-top:6px;border-top:2px solid var(--ink)}.plan .gone{border-top-color:var(--edge)}.wide #strip button:has(+.now),.plan .gone{opacity:1}
+.plan .now{border-top-color:var(--wall);border-radius:0 0 10px 10px;background:light-dark(#eef5f1,#1b2622)}.plan section+section{border-left-color:transparent;position:relative}.plan section+section::before{content:"";position:absolute;left:-1px;top:14px;bottom:0;width:1px;background:var(--line)}.plan .now::before,.plan .now+section::before{content:none!important}
+#board .plan .item{border-top:0}#board .plan .now .item+.item{border-top:1px solid light-dark(#dbe8e1,#2b3a34)}
+.wide #board .plan .w{font-weight:700;color:var(--key)}
+.low{margin-top:34px}
+.wide .menu .tools{z-index:2}
