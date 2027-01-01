@@ -1,7 +1,8 @@
 // 주간 화면: 위는 고른 날의 시간표(day.js), 아래는 밀린 일, 그 주의 할 일 전부, 다가오는 업무
-import { S, today, visible, byTime, ensureRange } from '../state.js';
+import { S, today, visible, byTime, ensureRange, persist } from '../state.js';
 import { addDays, dayDiff, fromISO } from '../core.js';
 import { $, esc } from '../ui.js';
+import { store } from '../store.js';
 import { list, md, dateText } from './rows.js';
 import { openShare } from './share.js';
 import { openBulk } from './bulk.js';
@@ -9,12 +10,14 @@ import { tab } from '../info.js';
 import { mountDay, drawDay, dayShown, openTimes, isSoon } from './day.js';
 
 export function mountWeek(root) {
-  root.innerHTML = `<div id="day"></div><div class="head"><h2 id="head"></h2><button class="link" id="find" aria-expanded="false" aria-controls="q">찾기</button></div>
+  root.innerHTML = `<div id="day"></div><div class="head"><h2 id="head"></h2><button class="link" id="find" aria-expanded="false" aria-controls="q">찾기</button><button class="link" id="wmore" aria-expanded="false" aria-controls="wmenu">메뉴</button></div><div id="wmenu" class="foot bar" role="group" aria-label="할 일 메뉴" hidden></div>
     <input type="search" id="q" placeholder="할 일, 담당, 분류, 시트 이름으로 찾기" aria-label="찾기" hidden><div id="board"></div>`;
   S.q = ''; mountDay($('#day'));
   $('#q').oninput = e => { S.q = e.target.value; drawBoard(); };
   $('#find').onclick = () => { const q = $('#q'); q.hidden = !q.hidden; $('#find').setAttribute('aria-expanded', !q.hidden); $('#find').textContent = q.hidden ? '찾기' : '찾기 닫기'; if (q.hidden) { S.q = q.value = ''; drawBoard(); } else q.focus(); };
-  $('#board').onclick = e => { if (e.target.dataset.tt) return openTimes(); if (e.target.id === 'share-week') return openShare(); if (e.target.id === 'bulk') return openBulk({ q: S.q }); if (e.target.id === 'year') { e.target.disabled = true; e.target.textContent = '불러오는 중입니다'; return void ensureRange(yearAgo(), S.to); } if (e.target.id === 'far') { S.far = true; drawBoard(); } if (e.target.id === 'fdone') { S.done = !S.done; drawWeek(); $('#fdone').focus({ preventScroll: true }); } };
+  const fold = on => { $('#wmenu').hidden = !on; $('#wmore').setAttribute('aria-expanded', on); $('#wmore').textContent = on ? '메뉴 닫기' : '메뉴'; };
+  fold(store.get('wmenu', false)); $('#wmore').onclick = () => { const on = $('#wmenu').hidden; fold(on); persist('wmenu', on); };
+  $('#wmenu').onclick = $('#board').onclick = e => { if (e.target.dataset.tt) return openTimes(); if (e.target.id === 'share-week') return openShare(); if (e.target.id === 'bulk') return openBulk({ q: S.q }); if (e.target.id === 'year') { e.target.disabled = true; e.target.textContent = '불러오는 중입니다'; return void ensureRange(yearAgo(), S.to); } if (e.target.id === 'far') { S.far = true; drawBoard(); } if (e.target.id === 'fdone') { S.done = !S.done; drawWeek(); $('#fdone').focus({ preventScroll: true }); } };
   // 위아래 화살표로 목록을 훑는다
   $('#board').onkeydown = e => { const n = { ArrowDown: 1, ArrowUp: -1 }[e.key]; if (!n || !e.target.matches('.open')) return; const all = [...$('#board').querySelectorAll('.open')], x = all[all.indexOf(e.target) + n]; if (x) { e.preventDefault(); x.focus(); } };
   drawWeek(); ensureRange(addDays(S.calDay, -7), addDays(S.calDay, 8));
@@ -44,5 +47,6 @@ function drawBoard() {
     const all = [...days].sort(([a], [b]) => a.localeCompare(b)), near = soon.length ? `<section class="p-soon"><h3>곧 마감</h3>${list(soon, 'soon')}</section>` : '', week = show(all.filter(([d]) => d <= t)) + near + show(all.filter(([d]) => d > t));
     html = part('past', '밀린 일', late) + (week || `<p class="none">이 주에는 ${dayShown() ? '다른 날' : '남은'} 할 일이 없습니다.</p>`) + (next.length || more ? '<h2 class="up">다가오는 업무</h2>' : '') + (next.length ? `<div class="p-next">${list(next)}</div>` : '');
   }
-  $('#board').innerHTML = html + `${more ? `<button class="link" id="far">그 뒤 업무 ${more}개 더 보기</button>` : ''}<div class="foot bar" role="group" aria-label="할 일 메뉴"><button id="fdone">${tab('done', S.done ? '완료 숨기기' : '완료 보기')}</button><button id="share-week">${tab('copy', '업무 복사')}</button><button id="bulk">${tab('move', '함께 옮기기')}</button>${S.fold && !S.full && !S.q.trim() ? `<button data-tt="1">${tab('time', '시간표')}</button>` : ''}</div>`;
+  $('#board').innerHTML = html + `${more ? `<button class="link" id="far">그 뒤 업무 ${more}개 더 보기</button>` : ''}`;
+  $('#wmenu').innerHTML = `<button id="fdone">${tab('done', S.done ? '완료 숨기기' : '완료 보기')}</button><button id="share-week">${tab('copy', '업무 복사')}</button><button id="bulk">${tab('move', '함께 옮기기')}</button>${S.fold && !S.full && !S.q.trim() ? `<button data-tt="1">${tab('time', '시간표')}</button>` : ''}`;
 }

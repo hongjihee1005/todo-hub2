@@ -46,9 +46,9 @@ export function drawFilter() {
   // 골라 보는 중이면 날짜 옆에 이름을 보여 주고, 누르면 모두 보기로 돌아간다
   $$('.chip').forEach(c => { c.hidden = !S.who; if (S.who) { c.style.setProperty('--c', colorOf(S.who)); c.innerHTML = `<span class="own">${esc(S.who)}</span><span aria-hidden="true">✕</span>`; c.setAttribute('aria-label', `${S.who}만 보는 중. 누르면 모두 보기`); } });
   if (!open) return;
-  const item = (n, kind) => `<button data-who="${esc(n)}" ${kind === open ? '' : `data-kind="${kind}"`} aria-pressed="${S.by === kind && S.who === n}">${n ? `<span class="own" style="--c:${colorOf(n, kind)}">${esc(n)}</span>` : '<span>모두 보기</span>'}</button>`, more = open === 'owner' ? allDepts() : [];
+  const item = (n, kind) => `<button data-who="${esc(n)}" ${kind === open ? '' : `data-kind="${kind}"`} aria-pressed="${S.by === kind && S.who === n}">${n ? `<span class="own" style="--c:${colorOf(n, kind)}">${esc(n)}</span>` : `<span>${{ owner: '모든 담당', cat: '모든 분류', dept: '모든 부서' }[kind]}</span>`}</button>`, more = open === 'owner' ? allDepts() : [];
   const m = $('#people'), had = m.contains(document.activeElement) && document.activeElement.dataset.who;
   m.setAttribute('aria-label', `${NAME[open]} 고르기`);
-  m.innerHTML = `<small>${NAME[open]}</small>` + ['', ...LIST[open]()].map(n => item(n, open)).join('') + (more.length ? '<small>부서</small>' + ['', ...more].map(n => item(n, 'dept')).join('') : '');
+  m.innerHTML = ['', ...LIST[open]()].map(n => item(n, open)).join('') + (more.length ? '<hr>' + ['', ...more].map(n => item(n, 'dept')).join('') : '');
   if (typeof had === 'string') $$('#people button').find(x => x.dataset.who === had)?.focus();
 }

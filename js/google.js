@@ -153,12 +153,12 @@ export async function patchEvent(calId, item, ch, defaults = []) {
 }
 
 // 알림 시험: 5분 뒤 일정을 만들고 3분 전에 울리게 해, 2분쯤 뒤 폰이 울리는지 본다
-export async function testRemind() {
+export async function testRemind(calId) {
   const at = new Date(Date.now() + 3e5), end = new Date(+at + 6e5), id = crypto.randomUUID().replace(/-/g, '');
-  await call('POST', `${CAL}/calendars/primary/events`, { id, summary: '알림 시험 (지워도 됩니다)', start: { dateTime: at.toISOString() }, end: { dateTime: end.toISOString() }, transparency: 'transparent', reminders: { useDefault: false, overrides: remindBy().map(method => ({ method, minutes: 3 })) } });
+  await call('POST', `${CAL}/calendars/${encodeURIComponent(calId)}/events`, { id, summary: '알림 시험 (지워도 됩니다)', start: { dateTime: at.toISOString() }, end: { dateTime: end.toISOString() }, transparency: 'transparent', reminders: { useDefault: false, overrides: remindBy().map(method => ({ method, minutes: 3 })) } });
   return id;
 }
-export const endTest = id => deleteEvent('primary', { eventId: id });
+export const endTest = (calId, id) => deleteEvent(calId, { eventId: id });
 export async function deleteEvent(calId, item) {
   try { await call('DELETE', `${CAL}/calendars/${encodeURIComponent(calId)}/events/${encodeURIComponent(item.eventId)}`); } catch (e) { if (e.status !== 404 && e.status !== 410) throw e; }
 }

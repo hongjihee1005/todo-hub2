@@ -11,7 +11,7 @@ import { mountQuick, drawQuick } from './views/quick.js';
 import { mountFilter, drawFilter, clearWho } from './views/filter.js';
 import { mountWeek, drawWeek } from './views/board.js';
 import { mountCalendar, drawCalendar, addHere } from './views/calendar.js';
-import { mountConnect, drawConnect } from './views/connect.js';
+import { mountConnect, drawConnect, openGroup } from './views/connect.js';
 import { openEditor } from './views/editor.js';
 import { tick } from './views/rows.js';
 import { openNews } from './views/news.js';
@@ -117,7 +117,7 @@ function start() {
   const linkError = receiveLink(), r = G.finishLogin(), email = store.get('email');
   if (r?.error && !((r.silent || r.ask) && email)) return welcome(r.error);
   if (!G.loggedIn() && email && !r && navigator.onLine) return G.login(true); // 로그인했던 기기는 화면 없이 갱신
-  restoreCache(); if (r?.ask) location.hash = '#connect';
+  restoreCache(); if (r?.ask) { openGroup('link'); location.hash = '#connect'; }
   if (G.loggedIn()) { shell(); offerIncoming(); load().then(takeShared); } else if (email) { S.needLogin = true; shell(); } else welcome();
   if (linkError) toast(linkError);
   if (r?.ask) { if (r.error) toast(r.error); else G.driveFolder().then(() => { toast('파일 저장을 켰습니다.'); changed(); }).catch(e => { S.driveErr = e.message; changed(); }); }
