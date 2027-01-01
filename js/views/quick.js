@@ -18,7 +18,7 @@ export function mountQuick(root) {
   entry = makeEntry({ input: $('#quick'), out: $('#qread'), cal: $('#qcal'), day, places: () => chosen().map(t => t.name) }); sig = '';
   // 쓸 때만 펼친다. 쓰던 글이 있으면 접지 않고, 누르던 것이 밀리지 않게 클릭이 끝난 뒤 접는다
   for (const ev of ['focusin', 'input', 'click']) $('#qform').addEventListener(ev, () => setOpen(true));
-  document.addEventListener('click', e => { if (!e.composedPath().includes($('#qform')) && !$('#quick')?.value) setOpen(false); });
+  document.addEventListener('click', e => { if (opening) return void (opening = false); if (!e.composedPath().includes($('#qform')) && !$('#quick')?.value) setOpen(false); });
   $('#qform').onkeydown = e => { if (e.key === 'Escape') { setOpen(false); $('#quick').blur(); } };
   $('#qclose').onclick = e => { e.stopPropagation(); setOpen(false); };
   for (const id of ['#qfile', '#qimp']) $(id).onclick = e => { e.stopPropagation(); setOpen(false); openImporter({ picked: chosen().map(t => t.id) }); };
@@ -44,6 +44,9 @@ export function drawQuick() {
   hint();
   entry.draw();
 }
+// 고른 날짜를 한 번 더 누르면 입력칸을 연다. 열려 있으면 바깥을 누른 것으로 보아 닫힌다
+let opening = false;
+export function quickToggle() { if ($('#qform').classList.contains('open')) return; opening = true; $('#quick').focus({ preventScroll: true }); setOpen(true); }
 // 시간표의 빈 시간을 눌렀을 때: 이미 쓰던 글은 두고 시간만 바꾼다
 export function quickAt(time) {
   const q = $('#quick'); q.value = time + ' ' + q.value.replace(/^(오전|오후) \d{1,2}시\s*/, ''); entry.setDate(''); q.focus(); q.setSelectionRange(q.value.length, q.value.length); scrollTo({ top: 0 });

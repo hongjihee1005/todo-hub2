@@ -28,7 +28,7 @@ const order = (a, b) => a.done - b.done || (a.date || '9').localeCompare(b.date 
 
 function drawBoard() {
   const t = today(), sun = addDays(S.calDay, -fromISO(S.calDay).getDay()), sat = addDays(sun, 6), now = sun <= t && t <= sat;
-  const title = now ? '이번 주 할 일' : `${md(sun)}~${md(sat)} 할 일`, gs = visible().sort(order), part = (k, h, xs) => xs.length ? `<section class="p-${k}"><h3>${h}</h3>${list(xs)}</section>` : '';
+  const title = now ? '이번 주 할 일' : `${sun.slice(0, 7) === sat.slice(0, 7) ? `${md(sun).slice(0, -1)}~${+sat.slice(8)}일` : `${+sun.slice(5, 7)}/${+sun.slice(8)}~${+sat.slice(5, 7)}/${+sat.slice(8)}`} 할 일`, gs = visible().sort(order), part = (k, h, xs) => xs.length ? `<section class="p-${k}"><h3>${h}</h3>${list(xs)}</section>` : '';
   $('#head').textContent = S.q.trim() ? '찾은 할 일' : title;
   if (S.loading && !S.at) return void ($('#board').innerHTML = '<p class="none">불러오는 중입니다.</p>');
   let html = '', more = 0;

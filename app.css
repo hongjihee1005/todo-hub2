@@ -361,3 +361,4 @@ dialog.small{width:min(27rem,calc(100vw - 32px));margin:auto;border-radius:16px}
 @media (max-width:380px){.edit .fr #e-phone{font-size:.9rem;padding:0 4px 0 8px}}
 .fways{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.fways[hidden]{display:none}.fways .btn.up{flex:none;display:inline-flex;align-items:center;margin:0;min-height:2.5rem;padding:4px 12px;font-size:.9375rem;text-decoration:none;cursor:pointer;color:var(--ink)}.fways:has(#e-pick:focus-visible) label.up{outline:2px solid var(--focus);outline-offset:2px}.fways{position:relative}.fways small{flex:1 0 100%;color:var(--sub);font-size:.875rem;line-height:1.5}@media (max-width:620px){.fways{gap:5px}.fways .btn.up{padding:4px 9px;font-size:.875rem}}
 .fways{grid-column:2;min-width:0}
+.head h2{white-space:nowrap}.item .t small{display:inline-block;max-width:100%}

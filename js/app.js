@@ -45,7 +45,6 @@ function draw() {
     S.needLogin && `<p class="warn">구글 로그인 시간이 끝났습니다. ${S.at ? '마지막으로 불러온 내용을 보여 드리고 있습니다. ' : ''}<button class="btn" data-act="login">다시 로그인</button></p>`,
     S.errors.length && `<p class="warn">불러오지 못한 곳이 있습니다.<br>${S.errors.map(esc).join('<br>')}</p>`,
     S.news.length && S.view !== 'connect' && `<p class="news"><button class="btn" data-act="news">함께 쓰는 곳에서 바뀐 일 ${S.news.length}건 보기</button></p>`,
-    !S.sheets.length && !S.demo && S.view !== 'connect' && `<p class="demo">아직 연결한 스프레드시트가 없습니다. <a class="btn" href="#connect">시트 연결하기</a></p>`,
   ].filter(Boolean).join('');
   const b = $('[data-act=refresh]'); b.disabled = S.loading; b.title = S.loading ? '불러오는 중' : '새로고침'; b.setAttribute('aria-label', b.title);
   drawFilter(); drawQuick(); VIEWS[S.view][2]();

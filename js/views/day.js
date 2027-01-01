@@ -3,7 +3,7 @@ import { S, today, visible, covers, byTime, ensureRange, changed, persist } from
 import { dayDiff, addDays, fromISO, weekday, time12 } from '../core.js';
 import { $, esc } from '../ui.js';
 import { list, block, md, dateText, dayClass } from './rows.js';
-import { quickAt } from './quick.js';
+import { quickToggle, quickAt } from './quick.js';
 import { miniCal } from './minical.js';
 
 // 접어 둔 오늘은 아래 목록(밀린 일, 오늘, 내일)이 바로 이어지므로 위에 따로 쓰지 않는다
@@ -26,7 +26,7 @@ export function mountDay(root) {
   $('#dpick').onclick = () => { const on = $('#dcal').hidden; if (on) { cal.reset(); cal.draw(S.calDay); } showCal(on); if (on) $('#dcal [aria-pressed=true]').focus({ preventScroll: true }); };
   root.onkeydown = e => { if (e.key === 'Escape' && !$('#dcal').hidden) { showCal(false); $('#dpick').focus(); } };
   $('#dprev').onclick = () => go(addDays(S.calDay, -7)); $('#dnext').onclick = () => go(addDays(S.calDay, 7)); $('#dnow').onclick = () => { go(today()); $('#dpick').focus(); };
-  $('#strip').onclick = e => { const b = e.target.closest('[data-day]'); if (b) go(b.dataset.day, true); };
+  $('#strip').onclick = e => { const b = e.target.closest('[data-day]'); if (b) b.dataset.day === S.calDay ? quickToggle() : go(b.dataset.day, true); };
   $('#strip').onkeydown = e => { const n = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (n) { e.preventDefault(); go(addDays(S.calDay, n), true); } };
   $('#tt').onclick = e => { const h = e.target.dataset.hour; if (h) quickAt(time12(h.padStart(2, '0') + ':00')); };
   // 시간표는 세 단계: 접음(목록만) / 일이 있는 시간대만 / 하루 전체. 접어 둔 것은 다음에 열어도 그대로다
@@ -51,7 +51,7 @@ export function drawDay() {
   const t = today(), d = S.calDay, sunday = addDays(d, -fromISO(d).getDay()), all = visible(''), on = all.filter(g => covers(g, d)).sort(byTime);
   $('#dname').innerHTML = esc(`${md(d)} ${weekday(d)}요일`).replace(/요일$/, '<span>요일</span>');
   $('#strip').innerHTML = [0, 1, 2, 3, 4, 5, 6].map(i => { const x = addDays(sunday, i), n = all.filter(g => !g.done && covers(g, x)).length;
-    return `<button data-day="${x}" class="${dayClass(x)} ${x === t ? 'now' : ''}" aria-pressed="${x === d}" tabindex="${x === d ? 0 : -1}" aria-label="${dateText(x)} 할 일 ${n}개"><span>${weekday(x)}</span><b>${+x.slice(8)}</b><i class="${n ? 'has' : ''}"></i></button>`; }).join('');
+    return `<button data-day="${x}" class="${dayClass(x)} ${x === t ? 'now' : ''}" aria-pressed="${x === d}" tabindex="${x === d ? 0 : -1}" aria-label="${dateText(x)} 할 일 ${n}개${x === d ? '. 누르면 이 날짜에 입력' : ''}"><span>${weekday(x)}</span><b>${+x.slice(8)}</b><i class="${n ? 'has' : ''}"></i></button>`; }).join('');
   const own = on.filter(g => g.time && g.date === d), folded = S.fold && !S.full, rest = folded ? on : on.filter(g => !own.includes(g)), late = d === t ? all.filter(g => g.tracked && !g.done && g.date && g.date < t && !g.until).length : 0;
   $('#dnow').hidden = d === t; $('#late').hidden = !late; $('#late').textContent = `밀린 일 ${late}`;
   const soon = d === t ? all.filter(isSoon).length : 0; $('#soon').hidden = !soon; $('#soon').textContent = `곧 마감 ${soon}`;
