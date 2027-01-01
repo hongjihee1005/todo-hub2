@@ -1,7 +1,7 @@
 // 자세히 입력·수정 창
 import { addDays, fromISO, weekday, span12 } from '../core.js';
 import { store } from '../store.js';
-import { S, today, people, cats, depts, addDept, colorOf, targets, sourceOf, newJob, runJob, validate, load, changed, lostNote, canDelete, removeTask, seriesOf, remindOn, keepsMemo, persist, stores, lostEdit, shrinks } from '../state.js';
+import { S, today, people, cats, depts, addDept, colorOf, targets, sourceOf, newJob, runJob, validate, load, changed, lostNote, canDelete, removeTask, seriesOf, remindOn, keepsMemo, persist, stores, lostEdit, shrinks, SHIFTED } from '../state.js';
 import { $, $$, esc, toast, openDialog, closeDialog } from '../ui.js';
 import { copyText, mailTag, fillMail } from './share.js';
 import { deptList } from './depts.js';
@@ -140,7 +140,7 @@ export function openEditor({ g, draft, picked = [], job = newJob(), onSaved = ()
     if (job.ok.size && d.dept) parts(d.dept).forEach(addDept);
     if (ok) { const at = [...job.ok].map(id => sourceOf(id).name).join(', '), only = edits.length && !to.length; // 고치기만 했으면 어디로 갔는지 알려 주고 되돌릴 수 있게 한다
       const lost = g ? lostEdit(g.items.filter(i => i.canEdit), ch, '빼고 저장했습니다.') : ''; // 일부만 적었으면 빠진 것을 알린다
-      toast(only && ch.date ? moved(d.title, ch.date) + (lost && `. ${lost}`) : only ? `${brief(d.title)}을(를) 고쳤습니다. ${lost || `저장한 곳: ${at}`}` : !edits.length ? `${d.repeat ? repeatText(d.date, d.repeat) + ' ' : d.date ? day1(d.date) + ' ' : ''}${brief(d.title)}을(를) ${at}에 추가했습니다` : `${at}에 저장했습니다${lost && `. ${lost}`}`, undoAct([job])); if (fm.isConnected) closeDialog(); onSaved(); } else { showFailure(); if (S.needLogin) changed(); }
+      if (job.moved) toast(SHIFTED); else toast(only && ch.date ? moved(d.title, ch.date) + (lost && `. ${lost}`) : only ? `${brief(d.title)}을(를) 고쳤습니다. ${lost || `저장한 곳: ${at}`}` : !edits.length ? `${d.repeat ? repeatText(d.date, d.repeat) + ' ' : d.date ? day1(d.date) + ' ' : ''}${brief(d.title)}을(를) ${at}에 추가했습니다` : `${at}에 저장했습니다${lost && `. ${lost}`}`, undoAct([job])); if (fm.isConnected) closeDialog(); onSaved(); } else { showFailure(); if (S.needLogin) changed(); }
     if (job.ok.size) load();
   };
 }

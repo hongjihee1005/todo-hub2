@@ -54,6 +54,7 @@ export async function demoTransport(method, url, body) {
     const e = list.find(e => e.id === m[2]); if (!e) return err(404, '');
     if (method === 'DELETE') { trash[key] = e; list.splice(list.indexOf(e), 1); return { status: 204, data: null }; }
     for (const k of ['start', 'end']) if (body[k]) body[k] = Object.fromEntries(Object.entries(body[k]).filter(([, v]) => v !== null));
+    if (body.reminders) { const r = { ...e.reminders, ...body.reminders }; if (r.useDefault && r.overrides?.length) return err(400, 'cannotUseDefaultRemindersAndSpecifyOverride'); body = { ...body, reminders: r }; }
     return ok(Object.assign(e, structuredClone(body)));
   }
   if (p.includes('/drive/v3/files')) { if (method === 'GET') return ok({ files: demoFiles.filter(f => f.folder) }); const id = 'demo' + (demoFiles.length + 1); demoFiles.push({ id, folder: !(body instanceof Blob), text: body instanceof Blob ? (await body.text()).slice(0, 2000) : body.name }); return ok({ id, webViewLink: `https://drive.google.com/file/d/${id}/view` }); }

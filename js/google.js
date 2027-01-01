@@ -158,7 +158,7 @@ export async function patchEvent(calId, item, ch, defaults = []) {
     const now = await call('GET', url).catch(e => { if (e.status === 404 || e.status === 410) return null; throw e; });
     if (!now || now.status === 'cancelled' || Object.keys(b).some(k => k !== 'reminders' && eventPart(now, k) !== eventPart(mine, k))) throw new Error('그 사이 일정이 바뀌어 되돌리지 않았습니다. 캘린더에서 직접 확인해 주세요.');
     const whole = t => t?.dateTime ? { dateTime: t.dateTime, timeZone: t.timeZone || tz(), date: null } : { date: t?.date, dateTime: null, timeZone: null }, was = old.extendedProperties?.private || {};
-    await call('PATCH', url, Object.fromEntries(Object.keys(b).map(k => [k, k === 'start' || k === 'end' ? whole(old[k]) : k === 'reminders' ? old.reminders || { useDefault: true } : k === 'extendedProperties' ? { private: { ...now.extendedProperties?.private, todohubCat: was.todohubCat || '', todohubDept: was.todohubDept || '' } } : old[k] || ''])));
+    await call('PATCH', url, Object.fromEntries(Object.keys(b).map(k => [k, k === 'start' || k === 'end' ? whole(old[k]) : k === 'reminders' ? { useDefault: old.reminders?.useDefault ?? true, overrides: old.reminders?.overrides || [] } : k === 'extendedProperties' ? { private: { ...now.extendedProperties?.private, todohubCat: was.todohubCat || '', todohubDept: was.todohubDept || '' } } : old[k] || ''])));
   };
 }
 // 일정의 한 칸을 견줄 수 있는 글자로 바꾼다
@@ -279,18 +279,20 @@ export async function patchRow(cfg, item, ch) {
   const cells = FIELDS.filter(k => k in v && cfg.cols[k] != null).map(k => [k, cellValue(k, v[k], cfg, rows, row)]);
   if (!cells.length) return;
   if ('done' in ch) { await write(cfg, tab, [[row, cells]]); return; }
-  // 고치기 직전의 칸을 수식과 글자 그대로 기억해 둔다
-  const was = await rawRow(cfg, tab, row).catch(e => { if (e instanceof AuthError) throw e; return null; });
+  // 고치기 직전에 그 행을 한 번 더 읽어, 그 사이 행이 밀렸으면 쓰지 않는다. 수식인 칸은 수식째 기억해 둔다
+  const raw = await rawRow(cfg, tab, row), had = k => rows[row - 1]?.[cfg.cols[k]] ?? '', formula = k => { const x = raw[cfg.cols[k]]; return typeof x === 'string' && x[0] === '=' && x !== had(k); };
+  if (['title', 'owner', 'memo', 'cat', 'dept'].some(k => cfg.cols[k] != null && !formula(k) && String(raw[cfg.cols[k]] ?? '') !== String(had(k)))) throw new Error('그 사이 시트 내용이 바뀌어 저장하지 않았습니다. 새로고침 후 다시 해 주세요.');
   await write(cfg, tab, [[row, cells]]);
-  const unsure = async () => { throw new Error('앱이 고친 행을 확실히 알 수 없어 되돌리지 않았습니다. 시트에서 직접 확인해 주세요.'); }; if (!was) return unsure;
+  const unsure = async () => { throw new Error('앱이 고친 행을 확실히 알 수 없어 되돌리지 않았습니다. 시트에서 직접 확인해 주세요.'); };
   // 쓰는 사이 동료가 행을 끼워 넣었을 수 있으므로, 손대지 않은 칸이 그대로인지 보고 내 행임을 확인한다
-  let mine; try { const [now] = await readTabs(cfg.ssId, [tab.name]), same = f => String(now[row - 1]?.[cfg.cols[f]] ?? '') === String(rows[row - 1]?.[cfg.cols[f]] ?? ''); if (FIELDS.some(f => cfg.cols[f] != null && !(f in v) && !same(f)) || ('title' in v && String(now[row - 1]?.[cfg.cols.title] ?? '').trim() !== v.title)) return unsure; mine = { row, raw: snapshot(now[row - 1], cfg.cols) }; } catch { return unsure; }
+  let mine; try { const [now] = await readTabs(cfg.ssId, [tab.name]), same = f => String(now[row - 1]?.[cfg.cols[f]] ?? '') === String(had(f)); if (FIELDS.some(f => cfg.cols[f] != null && !(f in v) && !same(f)) || ('title' in v && String(now[row - 1]?.[cfg.cols.title] ?? '').trim() !== v.title)) return Object.assign(unsure, { moved: true }); mine = { row, raw: snapshot(now[row - 1], cfg.cols) }; } catch { return unsure; }
   return async () => {
     const f = await fresh(cfg), at = locateRow(f.rows, mine, cfg.cols, cfg.headerRow);
     if (!at) throw new Error('그 사이 시트 내용이 바뀌어 되돌리지 않았습니다. 시트에서 직접 확인해 주세요.');
-    await write(cfg, f.tab, [[at, cells.map(([k]) => [k, asWas(was[cfg.cols[k]] ?? '')])]]);
+    await write(cfg, f.tab, [[at, cells.map(([k]) => [k, formula(k) ? raw[cfg.cols[k]] : asText(had(k))])]]);
   };
 }
-// 한 행을 수식은 수식대로 읽는다. 글자는 날짜나 숫자로 다시 해석되지 않도록 글자로 고정해 되쓴다
+// 한 행을 수식은 수식대로 읽는다
 async function rawRow(cfg, tab, row) { const d = await call('GET', `${SHEETS}/${cfg.ssId}/values:batchGet?${new URLSearchParams({ valueRenderOption: 'FORMULA', dateTimeRenderOption: 'SERIAL_NUMBER', ranges: range(tab.name, `${row}:${row}`) })}`); return d.valueRanges[0].values?.[0] || []; }
-const asWas = v => typeof v === 'string' && v !== '' && v[0] !== '=' ? "'" + v : v;
+// 글자는 날짜나 숫자, 수식으로 다시 해석되지 않도록 글자로 고정해 되쓴다
+const asText = v => typeof v === 'string' && v !== '' ? "'" + v : v;

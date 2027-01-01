@@ -47,8 +47,8 @@ async function drop({ g, to }) {
   // 함께 쓰는 시트의 날짜는 묻고 나서 바꾼다
   const shared = others(g.items); if (shared.length && !await ask('원본 날짜도 바꿀까요?', `<p>${esc(shared.map(n => `‘${n}’`).join(', '))} 시트의 ‘${esc(g.title)}’ 날짜가 ${esc(dateText(g.date))}에서 ${esc(dateText(to))}로 바뀝니다. 함께 쓰는 동료에게도 그렇게 보입니다.</p><p class="sub">나만 쓰는 시트라면 설정에서 ‘내 문서’를 켜 두세요. 그러면 묻지 않습니다.</p>`, '옮기기')) return;
   toast('날짜를 옮기는 중입니다.');
-  const { errs, undo } = await moveMany([[g, to]]); if (errs.length) return toast(errs.join(' / '));
-  toast(moved(g.title, to), undo && { label: '되돌리기', run: async () => { toast('되돌리는 중입니다.'); const bad = await undo(); toast(bad.length ? bad.join(' / ') : '되돌렸습니다.'); } });
+  const { errs, undo } = await moveMany([[g, to]]); 
+  toast(errs.length ? errs.join(' / ') : moved(g.title, to), undo && { label: '되돌리기', run: async () => { toast('되돌리는 중입니다.'); const bad = await undo(); toast(bad.length ? bad.join(' / ') : '되돌렸습니다.'); } });
 }
 const noClick = () => { const f = e => { e.preventDefault(); e.stopPropagation(); }; addEventListener('click', f, { capture: true, once: true }); setTimeout(() => removeEventListener('click', f, true), 50); };
 

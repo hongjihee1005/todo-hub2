@@ -178,7 +178,7 @@ export async function runJob(job, { d, ch = {}, edits = [], to = [] }, onStatus 
   job.errs = {};
   const run = async (id, f) => {
     if (job.ok.has(id)) return; onStatus(id, '저장 중');
-    try { const u = await f(); if (u) job.undo.unshift([id, u]); quiet.add(id); job.ok.add(id); onStatus(id, '저장됨'); }
+    try { const u = await f(); if (u) job.undo.unshift([id, u]); if (u?.moved) job.moved = true; quiet.add(id); job.ok.add(id); onStatus(id, '저장됨'); }
     catch (e) { if (e instanceof G.AuthError) S.needLogin = true; job.errs[id] = e.message; onStatus(id, '실패'); }
   };
   // 같은 파일의 두 탭에 동시에 쓰지 않도록 차례로 저장한다
@@ -188,7 +188,7 @@ export async function runJob(job, { d, ch = {}, edits = [], to = [] }, onStatus 
   return !Object.keys(job.errs).length;
 }
 // 되돌리는 함수들을 차례로 부르고, 하지 못한 까닭을 돌려준다
-async function undoAll(list) { const bad = []; for (const [src, u] of list) try { await u(); quiet.add(src); } catch (e) { if (e instanceof G.AuthError) S.needLogin = true; bad.push(`${sourceOf(src).name}: ${e.message}`); } await load(); return bad; }
+async function undoAll(list) { const bad = []; for (const [src, u] of list) try { await u(); quiet.add(src); } catch (e) { if (e instanceof G.AuthError) S.needLogin = true; bad.push(`${sourceOf(src).name}: ${e.message}`); } if (bad.length && bad.length < list.length) bad[bad.length - 1] += ' 나머지는 되돌렸습니다.'; await load(); return bad; }
 // 방금 추가한 것을 되돌린다
 export const undoJobs = jobs => undoAll([...jobs].reverse().flatMap(j => j.undo.splice(0)));
 export function validate(d, hasCal) {
@@ -219,10 +219,12 @@ export const shrinks = (items, ch) => items.some(i => i.kind === 'cal' && i.unti
 export const keepsMemo = (to, edits = []) => to.some(t => t.kind === 'cal' || t.cfg.cols.memo != null) || edits.some(i => i.kind === 'cal' || S.sheets.find(s => s.id === i.src)?.cols.memo != null);
 const patchItem = (i, ch) => i.kind === 'cal' ? G.patchEvent(i.src.slice(4), i, ch, S.cals.find(c => 'cal:' + c.id === i.src)?.defaults) : G.patchRow(S.sheets.find(s => s.id === i.src), i, ch);
 export const canMove = g => !!g.date && !g.done && g.items.every(i => i.canEdit && !i.dateMerged);
+// 쓰는 그 순간 행이 밀려 다른 행에 적혔을 수 있을 때
+export const SHIFTED = '저장하는 사이 시트의 행이 움직였습니다. 다른 행에 적혔을 수 있으니 시트에서 확인해 주세요.';
 // 여러 일의 날짜를 차례로 옮긴다. plan: [[할 일, 새 날짜]]. 되돌리기는 쓴 그대로인 것만 되돌린다
 export async function moveMany(plan, step = () => {}) {
   const errs = [], jobs = []; let n = 0;
-  for (const [g, date] of plan) { step(++n); const job = newJob(); await runJob(job, { d: {}, ch: { date }, edits: g.items }); if (job.undo.length) jobs.push(job); errs.push(...Object.entries(job.errs).map(([id, m]) => `‘${g.title}’ ${sourceOf(id).name}: ${m}`)); }
+  for (const [g, date] of plan) { step(++n); const job = newJob(); await runJob(job, { d: {}, ch: { date }, edits: g.items }); if (job.undo.length) jobs.push(job); if (job.moved) errs.push(`‘${g.title}’ ${SHIFTED}`); errs.push(...Object.entries(job.errs).map(([id, m]) => `‘${g.title}’ ${sourceOf(id).name}: ${m}`)); }
   await load(); return { errs, undo: jobs.length ? () => undoJobs(jobs) : null };
 }
 // 내 것이 아닌 시트의 이름들. 원본을 바꾸기 전에 알리는 데 쓴다

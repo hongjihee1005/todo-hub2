@@ -26,3 +26,17 @@ test('캘린더: 원래 시간과 설명으로 되돌리고, 남이 고친 일�
   a.equal(ev('e6').summary, was.summary); a.equal(ev('e6').description || '', was.description || ''); for (const k of ['start', 'end']) a.equal(+new Date(ev('e6')[k].dateTime), +new Date(was[k].dateTime));
   undo = await go(); ev('e6').summary = '동료가 고침'; await a.rejects(undo, /되돌리지 않았습니다/); a.equal(ev('e6').summary, '동료가 고침');
 });
+
+test('시트: 찾은 뒤 쓰기 전에 줄이 끼면 쓰지 않는다', async () => {
+  const was = copy(team), it = item(team, '주간 업무 보고');
+  G.useTransport(async (m, u, b) => { if (u.includes('FORMULA')) rows(team).splice(3, 0, [0, '동료가 끼운 줄', '이현서', 46460, false, '', '', '']); return D.demoTransport(m, u, b); });
+  await a.rejects(G.patchRow(team, it, { date: '2027-05-05' }), /저장하지 않았습니다/); G.useTransport(D.demoTransport); rows(team).splice(3, 1); a.deepEqual(rows(team), was);
+});
+test('시트: 같은 글이라도 수식과 글자를 구별해 되돌린다', async () => {
+  const r = rows(team).find(x => x[1] === '게시판 정비'), sent = []; r[5] = '=가나 문의';
+  G.useTransport(async (m, u, b) => { if (b?.data) sent.push(...b.data.map(d => d.values[0][0])); return D.demoTransport(m, u, b); });
+  await (await G.patchRow(team, item(team, '게시판 정비'), { memo: '고침' }))(); G.useTransport(D.demoTransport); a.deepEqual(sent, ["'고침", "'=가나 문의"]); a.equal(r[5], '=가나 문의'); r[5] = '';
+});
+test('캘린더: 알림을 켰다가 되돌려도 구글이 거절하지 않는다', async () => {
+  const undo = await G.patchEvent('demo-primary', C.eventToItem(ev('e7'), cal), { remind: true, title: '알림 켬' }); a.ok(ev('e7').reminders.overrides.length); await undo(); a.deepEqual(ev('e7').reminders, { useDefault: true, overrides: [] }); a.equal(ev('e7').summary, '홍보물 시안 검토');
+});
