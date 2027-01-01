@@ -96,6 +96,8 @@ document.addEventListener('keydown', e => {
   if (e.key === 'n' || e.key === 'ㅜ') { e.preventDefault(); S.view === 'month' ? addHere() : $('#quick')?.focus(); } else if (e.key === '/' && $('#q')) { e.preventDefault(); if ($('#q').hidden) $('#find').click(); else $('#q').focus(); }
 });
 document.addEventListener('click', e => {
+  // PC에는 전화 앱이 없을 수 있으니 번호를 복사해 둔다
+  const tel = e.target.closest('a[href^="tel:"]'); if (tel && matchMedia('(pointer:fine)').matches) { const n = tel.dataset.tel || tel.getAttribute('href').slice(4); navigator.clipboard?.writeText(n).then(() => toast(`전화번호 ${n}을(를) 복사했습니다.`), () => toast(`전화번호는 ${n}입니다.`)); }
   const b = e.target.closest('[data-act]'); if (b) return void actions[b.dataset.act]();
   if (e.target.closest('.chip')) return clearWho();
   const o = e.target.closest('[data-open]'), g = o && S.groups.find(x => x.id === o.dataset.open); if (g) openEditor({ g });

@@ -3,6 +3,7 @@ import { S, today, sourceOf, owners, catOf, people, byTime, ensureRange, persist
 import { store } from '../store.js';
 import { addDays, fromISO, dayDiff, span12, weekday } from '../core.js';
 import { $, $$, esc, toast, openDialog, closeDialog, dlgHead } from '../ui.js';
+import { tab } from '../info.js';
 
 const short = d => `${+d.slice(5, 7)}/${+d.slice(8)}(${weekday(d)})`;
 // by: owner | day | cat. past: 이미 한 일만. who: 한 사람 것만
@@ -26,7 +27,7 @@ export function openShare() {
     <p class="line" id="s-dates" hidden><input type="date" id="s-from" aria-label="시작 날짜" value="${t.slice(0, 7)}-01"><span>~</span><input type="date" id="s-to" aria-label="끝 날짜" value="${t}"></p>
     <div class="line"><div class="seg" role="group" aria-label="묶는 기준"><button type="button" data-by="owner">담당자별</button><button type="button" data-by="day">날짜별</button><button type="button" data-by="cat">분류별</button></div><label class="check"><input type="checkbox" id="s-done"><span>완료한 일도</span></label></div>
     <fieldset><legend>넣을 곳</legend><p class="sub">고른 대로 기억합니다.${sheets ? ' 캘린더에는 개인 일정이 있을 수 있으니 확인하고 켜세요.' : ''}</p><div id="s-src"></div></fieldset>
-    <textarea id="s-text" rows="12" aria-label="복사할 글. 고쳐 쓸 수 있습니다"></textarea><p class="msg bad" role="alert"></p><button class="btn main wide">복사</button></form>`);
+    <textarea id="s-text" rows="12" aria-label="복사할 글. 고쳐 쓸 수 있습니다"></textarea><p class="msg bad" role="alert"></p><div class="two-btn"><button class="btn main">복사</button>${mailTag('s-mail', 'btn')}</div></form>`);
   const fm = $('form', el);
   const draw = () => {
     const all = srcs(); if (drawn !== all.join()) { drawn = all.join(); $('#s-src').innerHTML = all.map(s => `<label class="check"><input type="checkbox" name="src" value="${esc(s)}" ${isOn(s) ? 'checked' : ''}><span>${esc(sourceOf(s).name)}</span></label>`).join(''); }
@@ -44,8 +45,17 @@ export function openShare() {
     if (e.target.id === 's-span') { span = e.target.value; $('#s-done').checked = span === 'own'; }
     ['s-span', 's-from', 's-to'].includes(e.target.id) ? reach() : draw();
   };
+  $('#s-mail').onclick = e => { const t = $('#s-text').value; if (!t || $('.main', el).disabled) return e.preventDefault(); fillMail(e.currentTarget, t.match(/^\[(.+)\]/)?.[1] || '업무', t); };
   fm.onsubmit = async e => { e.preventDefault(); if ($('#s-text').value) await copyText($('#s-text').value, $('#s-text'), '업무를 복사했습니다. 메신저나 문서에 붙여 넣으세요.') && closeDialog(); };
   draw();
+}
+// 지메일 새 메일 창에 제목과 내용을 채워 연다. 받는 사람을 고르고 보내는 것은 사람이 한다(메일 권한을 더 받지 않으려고)
+const phone = matchMedia('(pointer:coarse)').matches;
+export const mailLink = (title, text) => { const q = encodeURIComponent; return phone ? `mailto:?subject=${q(title)}&body=${q(text.replace(/\n/g, '\r\n'))}` : `https://mail.google.com/mail/?view=cm&fs=1&tf=1&su=${q(title)}&body=${q(text)}`; };
+export const mailTag = (id, cls) => `<a class="${cls}" id="${id}" role="button" href="${phone ? 'mailto:' : 'https://mail.google.com/'}" ${phone ? '' : 'target="_blank" rel="noopener noreferrer"'} aria-label="${phone ? '메일 앱으로 보내기' : '지메일로 보내기'}">${tab('mail', phone ? '메일' : '지메일')}</a>`;
+export function fillMail(a, title, text) {
+  const all = mailLink(title, text); if (all.length <= 7000) return void (a.href = all);
+  a.href = mailLink(title, '여기에 붙여 넣으세요.'); copyText(text, null, '글이 길어 복사해 두었습니다. 메일 내용에 붙여 넣으세요.');
 }
 export async function copyText(text, box, done) {
   try { await navigator.clipboard.writeText(text); toast(done); return true; }

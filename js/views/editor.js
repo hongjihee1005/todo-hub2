@@ -3,12 +3,12 @@ import { addDays, fromISO, weekday, span12 } from '../core.js';
 import { store } from '../store.js';
 import { S, today, people, cats, depts, addDept, colorOf, targets, sourceOf, newJob, runJob, validate, load, changed, lostNote, canDelete, removeTask, seriesOf, remindOn, keepsMemo, persist } from '../state.js';
 import { $, $$, esc, toast, openDialog, closeDialog } from '../ui.js';
-import { copyText } from './share.js';
+import { copyText, mailTag, fillMail } from './share.js';
 import { deptList } from './depts.js';
 import { timeBox, setTime } from './timebox.js';
 import { KINDS, yearEnd, repeatText } from '../repeat.js';
 import { hasRemind, remindBy, remindAt, canDrive, saveFile, AuthError } from '../google.js';
-import { INFO, pic, tab, split, join, findPhone, safeUrl, readRoll, writeRoll, freshRoll } from '../info.js';
+import { INFO, pic, tab, split, join, dial, safeUrl, readRoll, writeRoll, freshRoll } from '../info.js';
 import { srcTag, again, undoAct, dateText } from './rows.js';
 // 폰에서는 공유 창을 열어 카카오톡 같은 앱을 고른다
 const canSend = !!navigator.share && matchMedia('(pointer:coarse)').matches;
@@ -38,7 +38,7 @@ export function openEditor({ g, draft, picked = [], job = newJob(), onSaved = ()
     <div class="fr g" id="e-more"><span class="fl">${pic('plus')}추가</span><div class="adds">${Object.keys(EXTRA).filter(k => k !== 'rep' || !g).map(k => `<button type="button" data-add="${k}">${pic(k === 'rep' ? 'repeat' : k)}${EXTRA[k]}</button>`).join('')}</div></div>
     ${g ? `<div class="fr"><span class="fl">${pic('save')}저장</span><div class="at">${g.items.map(i => `<span>${srcTag(i.src)}${i.canEdit ? '' : `<small>${i.site ? '사이트에서 가져온 일정은 보기 전용입니다' : i.plan ? '월별 계획표는 보기 전용입니다' : '보기 권한만 있어 수정되지 않습니다'}</small>`}${st(i.src)}</span>`).join('')}</div></div>` : ''}
     ${ts.length ? `<details class="to ${g ? '' : 'dest'}"><summary>${g ? '다른 곳에도 추가' : `${pic('save')}<span id="e-where"></span>`}</summary><div>${ts.map(t => `<label class="check"><input type="checkbox" name="to" value="${esc(t.id)}" ${picked.includes(t.id) ? 'checked' : ''}>${srcTag(t.id)}${st(t.id)}</label>`).join('')}</div></details>` : ''}
-    <p class="sub lost" role="status"></p><div class="ef">${g ? `<button type="button" class="link erase">${tab('trash', '삭제')}</button><button type="button" class="link" id="e-again">${tab('plus', '새로 만들기')}</button><button type="button" class="link" id="e-tell">${tab('send', canSend ? '카톡 등에 보내기' : '전달 글 복사')}</button>` : ''}<p class="msg bad" role="alert"></p><button class="btn main">${g ? '수정 저장' : '저장'}</button></div></form>`, 'edit');
+    <p class="sub lost" role="status"></p><div class="ef">${g ? `<button type="button" class="link erase">${tab('trash', '삭제')}</button><button type="button" class="link" id="e-again">${tab('plus', '새로 만들기')}</button><button type="button" class="link" id="e-tell" aria-label="${canSend ? '카톡 등에 보내기' : '전달 글 복사'}">${tab('send', canSend ? '카톡 등' : '글 복사')}</button>${mailTag('e-mail', 'link')}` : ''}<p class="msg bad" role="alert"></p><button class="btn main">${g ? '수정 저장' : '저장'}</button></div></form>`, 'edit');
   const fm = $('form', root), btn = $('.main', fm), msg = $('.msg', fm), all = $$('input,select,textarea,button:not(.main,.x)', fm), dirty = () => { fm.dataset.dirty = 1; };
   const grow = x => { x.style.height = 'auto'; x.style.height = x.scrollHeight + 'px'; };
   const drawDate = () => { const d = $('#e-date').value; $('#e-wd').textContent = d ? `(${weekday(d)})` : ''; $$('.jump button', fm).forEach(b => b.setAttribute('aria-pressed', d === jump(b.dataset.d))); };
@@ -71,7 +71,9 @@ export function openEditor({ g, draft, picked = [], job = newJob(), onSaved = ()
   drawRoll();
   if (g) {
     $('#e-again').onclick = () => { if (fm.dataset.dirty) return void (msg.textContent = '고친 내용을 먼저 저장하거나 닫아 주세요.'); openEditor({ draft: again(g), picked: targets().filter(t => t.on).map(t => t.id) }); };
-    $('#e-tell').onclick = async () => { const text = [`[업무 안내] ${g.title}`, g.date && `기한: ${dateText(g.date)}${g.until ? ` ~ ${dateText(g.until)}` : ''}${g.time ? ' ' + span12(g.time, g.end) : ''}`, g.owner && `담당: ${g.owner}`, g.dept && `부서: ${g.dept}`, had.place && `장소: ${had.place}`, had.phone && `전화: ${had.phone}`, had.url && `링크: ${had.url}`, had.note].filter(Boolean).join('\n'); if (canSend) try { return await navigator.share({ text }); } catch (x) { if (x.name === 'AbortError') return; } copyText(text, null, '전달할 글을 복사했습니다. 메신저에 붙여 넣으세요.'); };
+    const tell = () => [`[업무 안내] ${g.title}`, g.date && `기한: ${dateText(g.date)}${g.until ? ` ~ ${dateText(g.until)}` : ''}${g.time ? ' ' + span12(g.time, g.end) : ''}`, g.owner && `담당: ${g.owner}`, g.dept && `부서: ${g.dept}`, had.place && `장소: ${had.place}`, had.phone && `전화: ${had.phone}`, had.url && `링크: ${had.url}`, had.note].filter(Boolean).join('\n');
+    $('#e-mail').onclick = e => fillMail(e.currentTarget, `[업무 안내] ${g.title}`, tell());
+    $('#e-tell').onclick = async () => { const text = tell(); if (canSend) try { return await navigator.share({ text }); } catch (x) { if (x.name === 'AbortError') return; } copyText(text, null, '전달할 글을 복사했습니다. 메신저에 붙여 넣으세요.'); };
   }
   // 삭제는 어디에서 지워지는지 보여 주고 한 번 더 묻는다
   if (g) $('.erase', fm).onclick = () => {
@@ -106,7 +108,7 @@ export function openEditor({ g, draft, picked = [], job = newJob(), onSaved = ()
   $('[data-manage]', fm).onclick = e => { e.stopPropagation(); panel.hidden = !panel.hidden; e.currentTarget.setAttribute('aria-expanded', !panel.hidden); e.currentTarget.textContent = panel.hidden ? '고치기' : '닫기'; dw.classList.add('all'); drawLost(); if (!panel.hidden) deptList(panel, { onEdit: (was, now) => { const f = $('#e-dept'); if (was && now && parts(f.value).includes(was)) { f.value = parts(f.value).map(x => x === was ? now : x).join(', '); dirty(); } $$('.who', dw).forEach(b => b.remove()); dw.insertAdjacentHTML('afterbegin', whos('dept', depts())); ownInput('dept', !!f.value && !parts(f.value).every(x => depts().includes(x))); drawWho(); } }); };
   // 장소·전화·링크는 메모에 합쳐 저장한다. 손대지 않았으면 원래 메모를 그대로 둔다
   const memo = () => { const now = { place: $('#e-place').value.trim(), phone: $('#e-phone').value.trim(), url: $('#e-url').value.trim(), roll: $('#e-roll').value.trim(), file: pick ? '파일' : $('#e-file').value.trim(), note: $('#e-memo').value.trim() }; return Object.keys(now).every(k => now[k] === had[k].trim()) ? v.memo || '' : join(now); };
-  const drawGo = () => { const t = findPhone($('#e-phone').value), u = safeUrl($('#e-url').value), w = pick ? '' : safeUrl($('#e-file').value), set = (k, h) => { const x = $(`[data-go=${k}]`, fm); x.hidden = !h; if (h) x.href = h; else x.removeAttribute('href'); }; set('phone', t && 'tel:' + t.replace(/\D/g, '')); set('url', u); set('file', w); };
+  const drawGo = () => { const t = dial($('#e-phone').value), u = safeUrl($('#e-url').value), w = pick ? '' : safeUrl($('#e-file').value), set = (k, h) => { const x = $(`[data-go=${k}]`, fm); x.hidden = !h; if (h) x.href = h; else x.removeAttribute('href'); }; set('phone', t && 'tel:' + t); set('url', u); set('file', w); };
   drawGo();
   // 저장할 곳은 이름만 보이게 접어 두고, 하나도 안 골랐으면 펼친다
   const drawWhere = () => { const w = $('#e-where', fm), xs = $$('[name=to]:checked', fm).map(x => ts.find(t => t.id === x.value).name); if (!w) return; w.textContent = xs.length ? `${xs.join(', ')}에 저장` : '저장할 곳을 골라 주세요'; if (!xs.length) $('.dest', fm).open = true; };
