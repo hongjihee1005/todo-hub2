@@ -14,14 +14,20 @@ const hl = s => { const q = S.view === 'week' ? S.q.trim() : '', i = q ? s.toLow
 const tag = g => hl([S.view !== 'team' && S.by === 'cat' && catOf(g), S.view !== 'team' && S.by === 'dept' && deptsOf(g).join(', '), owners(g).join(', ')].filter(Boolean).join(' / '));
 export const clock = g => g.time ? span12(g.time, g.end) : g.timeText;
 
+// 알림에 쓰는 짧은 제목과 말. 긴 제목을 먼저 줄여 날짜와 저장한 곳이 잘리지 않게 한다
+export const brief = t => `‘${t.length > 15 ? t.slice(0, 14).trim() + '…' : t}’`;
+export const day1 = iso => `${+iso.slice(5, 7)}/${+iso.slice(8)} (${weekday(iso)})`;
+export const moved = (t, to) => `${brief(t)}을(를) ${day1(to)}로 옮겼습니다`;
+export const backAct = undo => ({ label: '되돌리기', run: async () => { toast('되돌리는 중입니다.'); const bad = await undo(); toast(bad.length ? bad.join(' / ') : '되돌렸습니다.'); } });
+
 // 언제인지. short: 날짜가 제목에 이미 있어 시간만 적으면 될 때. 늦은 일은 색뿐 아니라 글자로도 적는다
 function when(g, short) {
   const n = g.date ? dayDiff(today(), g.date) : null, c = g.time ? time12(g.time) : g.timeText;
   if (short === 'soon') return [`D-${n}  ${+g.date.slice(5, 7)}/${+g.date.slice(8)} (${weekday(g.date)})`, 'near'];
-  if (short) return [c, ''];
+  if (short) return ['', '', c];
   if (n === null) return [g.dateText || '날짜 미정', ''];
   if (n < 0 && !g.done && !g.until) return [`${-n}일 지남`, 'late'];
-  return [`${+g.date.slice(5, 7)}/${+g.date.slice(8)} (${weekday(g.date)})${c ? ' ' + c : ''}`, ''];
+  return [`${+g.date.slice(5, 7)}/${+g.date.slice(8)} (${weekday(g.date)})`, '', c];
 }
 const check = g => g.canDone ? `<label class="tick"><input type="checkbox" data-done="${esc(g.id)}" ${g.done ? 'checked' : ''} aria-label="${esc(g.title)} 완료"></label>` : '<span class="tick"></span>';
 const rollText = g => { const r = infoOf(g).roll; return r && (r.left.length ? `미제출 ${r.left.length}명` : '모두 냄'); };
@@ -31,9 +37,9 @@ const glyph = g => { const i = infoOf(g), s = (i.phone ? pic('phone') : '') + (i
 // 시간표에 놓는 칸
 export const block = (g, pos, small, slim) => `<div class="blk tint ${g.done ? 'done' : ''} ${small ? 'small' : ''} ${slim ? 'slim' : ''}" style="--c:${colorFor(g)};${pos}">${g.canDone ? check(g) : ''}<button class="open" data-open="${esc(g.id)}"><span class="t">${esc(g.title)}</span><span class="o">${[tag(g), esc(clock(g))].filter(Boolean).join(', ')}${place(g)}</span></button></div>`;
 export function row(g, short) {
-  const [w, cls] = when(g, short), acts = actions(infoOf(g), g.title), notes = [g.until && `${dateText(g.until)}까지`, g.partial && '일부만 완료', !g.done && g.state, rollText(g)].filter(Boolean);
+  const [w, cls, at] = when(g, short), acts = actions(infoOf(g), g.title), notes = [g.until && `${dateText(g.until)}까지`, g.partial && '일부만 완료', !g.done && g.state, rollText(g)].filter(Boolean);
   return `<li class="item tint ${g.done ? 'done' : ''} ${acts ? 'has' : ''}" style="--c:${colorFor(g)}">${check(g)}
-    <button class="open" data-open="${esc(g.id)}" title="${esc(g.items.map(i => sourceOf(i.src).name).join(', '))}"><span class="t">${hl(g.title)}${notes.map(x => ` <small>${esc(x)}</small>`).join('')}${place(g)}${glyph(g)}</span><span class="o ${owners(g).length > 1 ? 'many' : ''}">${tag(g)}</span><span class="w ${cls}">${esc(w)}</span></button>${acts ? `<span class="acts">${acts}</span>` : ''}</li>`;
+    <button class="open" data-open="${esc(g.id)}" title="${esc(g.items.map(i => sourceOf(i.src).name).join(', '))}"><span class="t">${hl(g.title)}${notes.map(x => ` <small>${esc(x)}</small>`).join('')}${place(g)}${glyph(g)}</span><span class="o ${owners(g).length > 1 ? 'many' : ''}">${tag(g)}</span><span class="w ${cls}">${esc(w)}${at ? `${w ? ' ' : ''}<b>${esc(at)}</b>` : ''}</span></button>${acts ? `<span class="acts">${acts}</span>` : ''}</li>`;
 }
 // 지난 일을 새로 쓸 때의 내용. 반년이 넘은 일은 올해 같은 주 같은 요일로, 아니면 날짜를 비운다. 회수표는 처음부터 다시 센다
 export function again(g) {
@@ -54,7 +60,7 @@ export async function tick(id, done, box) {
   if (done && !matchMedia('(prefers-reduced-motion:reduce)').matches) { const li = box.closest('.item,.blk'), t = li?.querySelector('.t')?.firstChild; if (t?.nodeType === 3) { const c = document.createElement('span'); c.className = 'cut'; t.replaceWith(c); c.append(t); } li?.classList.add('doing'); await new Promise(r => setTimeout(r, 300)); }
   const errs = await setDone(g, done);
   if (errs.length) { box.disabled = false; box.checked = !done; } if (errs.length) return toast(errs.join(' / '));
-  toast(done ? `‘${g.title}’ 완료${g.items.some(writesDone) ? ', 시트에도 표시했습니다' : ''}` : '완료 표시를 지웠습니다.', { label: '되돌리기', run: async () => {
+  toast(done ? `${brief(g.title)} 완료${g.items.some(writesDone) ? '. 시트에도 표시했습니다' : ''}` : '완료 표시를 지웠습니다.', { label: '되돌리기', run: async () => {
     const now = S.groups.find(x => x.id === id), e = now ? await setDone(now, !done) : ['항목을 찾지 못했습니다. 새로고침 후 다시 해 주세요.'];
     toast(e.length ? e.join(' / ') : '되돌렸습니다.');
   } });

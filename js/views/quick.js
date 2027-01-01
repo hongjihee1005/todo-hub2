@@ -2,7 +2,7 @@
 import { addDays, fromISO } from '../core.js';
 import { S, today, targets, newJob, runJob, validate, load } from '../state.js';
 import { $, $$, esc, toast } from '../ui.js';
-import { dateText, undoAct } from './rows.js';
+import { dateText, undoAct, brief, day1 } from './rows.js';
 import { repeatText } from '../repeat.js';
 import { makeEntry } from './entry.js';
 import { openEditor } from './editor.js';
@@ -72,7 +72,7 @@ export async function submitEntry(en, form) {
   const btn = $('[id=qsave],[id=csave]', form), all = $$('input,button', form), job = newJob(); all.forEach(x => x.disabled = true); btn.textContent = '저장 중';
   const ok = await runJob(job, { d, to });
   all.forEach(x => x.disabled = false); btn.textContent = '추가';
-  if (ok) { en.clear(); toast(`${d.repeat ? repeatText(d.date, d.repeat) : dateText(d.date)} ‘${d.title}’을(를) ${to.map(t => t.name).join(', ')}에 저장했습니다.${S.demo ? ' 예시라서 실제로는 들어가지 않습니다.' : ''}`, undoAct([job], () => { if (en.input.isConnected && !en.input.value) { en.input.value = typed; if (en === entry) setOpen(true); en.input.focus({ preventScroll: true }); en.draw(); } })); const ph = phone(); if (ph) document.activeElement?.blur(); else if (en.input.isConnected) en.input.focus({ preventScroll: true }); if (form.id === 'qform') { setOpen(false); if (ph) $('#fab').focus({ preventScroll: true }); } }
+  if (ok) { en.clear(); toast(`${d.repeat ? repeatText(d.date, d.repeat) + ' ' : d.date ? day1(d.date) + ' ' : ''}${brief(d.title)}을(를) ${to.map(t => t.name).join(', ')}에 추가했습니다`, undoAct([job], () => { if (en.input.isConnected && !en.input.value) { en.input.value = typed; if (en === entry) setOpen(true); en.input.focus({ preventScroll: true }); en.draw(); } })); const ph = phone(); if (ph) document.activeElement?.blur(); else if (en.input.isConnected) en.input.focus({ preventScroll: true }); if (form.id === 'qform') { setOpen(false); if (ph) $('#fab').focus({ preventScroll: true }); } }
   else openEditor({ draft: d, picked: to.map(t => t.id), job, onSaved: saved(en) });
   if (job.ok.size) load();
 }

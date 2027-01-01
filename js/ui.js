@@ -1,4 +1,5 @@
 // 화면 공통 도구
+import { fit } from './core.js';
 export const $ = (s, r = document) => r.querySelector(s);
 export const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
@@ -12,9 +13,9 @@ export function fitWide() {
 
 let timer;
 export function toast(msg, action) { // action: { label, run, ms }
-  const t = $('#toast'); t.innerHTML = `<span>${esc(msg)}</span>${action ? `<button>${esc(action.label)}</button>` : ''}`;
+  const t = $('#toast'); t.innerHTML = `<span>${esc(fit(msg))}</span>${action ? `<button>${esc(action.label)}</button>` : ''}`;
   if (action) $('button', t).onclick = () => { t.className = ''; action.run(); };
-  t.className = 'on'; clearTimeout(timer); timer = setTimeout(() => t.className = '', action ? action.ms || 7000 : 4000);
+  t.className = 'on'; clearTimeout(timer); timer = setTimeout(() => t.className = '', action ? action.ms || 12000 : 4000);
 }
 // 다른 글을 쓰기 시작하면 알림을 치운다. 오래 남는 ‘되돌리기’ 알림이 단추를 가리지 않게 한다
 document.addEventListener('input', e => { if (e.target.matches('input:not([type=checkbox]),textarea') && $('#toast button')) $('#toast').className = ''; });

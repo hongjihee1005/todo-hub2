@@ -34,7 +34,7 @@ h2{font-size:1.125rem;line-height:1.4}#board section{margin-top:20px}h3{margin:0
 .item{display:flex;align-items:flex-start;position:relative;margin-top:5px;padding:0 14px 0 16px}
 .tick{flex:none;width:40px;height:54px;display:grid;place-items:center start;margin:0;cursor:pointer}
 .item .open{flex:1;text-align:left;min-height:54px;padding:14px 0;display:grid;grid-template-columns:minmax(0,1fr) auto minmax(6.2rem,auto);gap:0 22px;align-items:baseline}
-.open:hover .t{text-decoration:underline;text-decoration-color:var(--sub);text-underline-offset:4px}.t{font-weight:500}.o,.w{font-size:.9375rem;color:inherit}.w{text-align:right}.w.late{color:light-dark(#b0101d,#ffaaa5);font-weight:700}.item input,.blk input{background:var(--bg)}
+@media (hover:hover){.open:hover .t{text-decoration:underline;text-decoration-color:var(--sub);text-underline-offset:4px}}.t{font-weight:500}.o,.w{font-size:.9375rem;color:inherit}.w{text-align:right}.w.late{color:light-dark(#b0101d,#ffaaa5);font-weight:700}.item input,.blk input{background:var(--bg)}
 .done .t{text-decoration:line-through}.item.done,.blk.done{opacity:.62}
 
 .foot{display:flex;flex-wrap:wrap;gap:0 22px;margin-top:22px}.none{color:var(--sub);padding:10px 0}
@@ -83,8 +83,6 @@ dialog.side{width:min(460px,100vw);max-width:none;height:100dvh;max-height:none;
 }
 .hint{margin-top:12px}#caladd{scroll-margin:20px}#caladd.at+.hint{visibility:hidden}
 @media (max-width:620px){.hint{display:none}.m-month .v-month{margin-top:12px}}
-@media (prefers-color-scheme:dark){:root:not([data-theme=light]) :is(.own,.who)::before{filter:brightness(1.7)}}
-:root[data-theme=dark] :is(.own,.who)::before{filter:brightness(1.7)}
 
 /* 맨 윗줄 하나: 로고, 입력, 메뉴(보기 | 고르기 | 설정). 메뉴는 모두 같은 크기의 그림 단추 */
 header{border-bottom:1px solid var(--line)}.top{position:relative;display:flex;flex-wrap:wrap;align-items:center;gap:var(--g) 18px;padding-block:calc(10px + env(safe-area-inset-top)) 10px}main{padding-top:10px}
@@ -487,7 +485,7 @@ html:not(.wide) .head{margin-top:0!important;padding-top:14px!important;border:0
 .wide .v-week #find{font-size:.9375rem;color:var(--sub)}.wide .v-week #find:hover{color:var(--ink);opacity:1}
 .wide #q{order:1!important;margin:10px 0 0}.wide #strip{order:2!important}.wide .plan{order:3!important}.wide #untimed{order:4!important}.wide #tt{order:5!important}.wide #ttbtn{order:6!important}.wide .low{order:7!important}
 .wide .finding :is(#strip,#untimed,#tt,#ttbtn){display:none}
-.wide :is(#strip,.plan){display:grid;grid-template-columns:var(--cols,repeat(7,1fr));margin-inline:-12px}
+.wide :is(#strip,.plan){display:grid;grid-template-columns:var(--cols,repeat(7,1fr));margin-inline:0}
 .wide #strip{margin-top:10px;padding:0;border-bottom:2px solid var(--ink)}
 .wide #strip button{justify-content:flex-start;align-items:baseline;gap:7px;padding:6px 12px 8px;border-radius:0}.wide #strip b,.wide #strip [aria-pressed=true] b{width:auto;line-height:1.4;border-radius:0;background:none!important;font-size:1.375rem;font-weight:700;color:var(--d,var(--ink))}.wide #strip span{font-size:.9375rem;color:var(--sub);order:2}.wide #strip i{display:none}
 .wide #strip .sun :is(b,span),.wide #strip .sun b{color:var(--red)}.wide #strip .now{background:var(--wall);border-radius:8px 8px 0 0}.wide #strip .now :is(b,span),.wide #strip .now[aria-pressed=true] b{color:var(--chalk)}.wide #strip .now b{font-size:1.75rem}
@@ -703,3 +701,36 @@ mark{background:linear-gradient(transparent 12%,light-dark(#f0c3839e,#f0c38340) 
 .wide .finding #board>.list{background:var(--sheet);border-radius:14px;padding:4px 20px;box-shadow:0 0 0 1px var(--line)}:is(#year,#far){justify-self:start;align-self:flex-start;width:fit-content}
 .wide .finding :is(#dprev,#dnext){display:none}
 dialog.side{height:fit-content}
+
+/* ---------- 디자이너와 교사 점검 ---------- */
+/* 고치기 창과 체크 칸은 글자 크기를 따라 커진다 */
+@media (min-width:621px){dialog.edit{width:min(33rem,calc(100vw - 32px))}.edit .fr .adds button{white-space:nowrap}}
+.wide #board .tick input,.wide #team .tick input{width:1.1765rem;height:1.1765rem}.wide #board .item .tick,.wide #team .tick{width:1.77rem}.wide #board .item .tick{padding-top:.65rem}.wide #team .tick{padding-top:.53rem}.wide #board>.list .tick{padding-top:.94rem}
+html:not(.wide) :is(#board,#team,#picked) .item .tick{width:2.12rem}html:not(.wide) :is(#board,#team,#picked) .tick input{width:1.3rem;height:1.3rem}
+html:not(.wide) #board .p-next .item{padding-inline:0}
+/* 빠른 입력은 쓰는 만큼만 펼친다 */
+.wide #qbox .qopen{width:min(44rem,100%);right:auto}
+/* 사람 색은 어디서나 체크 칸과 같은 색 */
+:is(.own,.who)::before{background:light-dark(var(--c),color-mix(in srgb,var(--c) 52%,#fff))}
+/* 담당별: 윗띠를 빼고 오늘 줄은 주간판과 같은 옅은 초록 */
+.tg h2,.tg h2+h2{border-top:0}#team .tg>div.t-now{background:light-dark(#e8f2ec,#1d2a25)}
+/* 시각은 어디서나 초록 굵은 글자 */
+.item .w b{font-weight:700;color:var(--key)}.item.done .w b{color:inherit;font-weight:400}
+.edit .jump [aria-pressed=true]{background:none!important;color:var(--ink);font-weight:700;text-decoration:underline 2px;text-underline-offset:.26em}
+/* 줄과 모서리 */
+.wide #grid button:nth-last-child(7){border-bottom-left-radius:14px}.wide #grid button:last-child{border-bottom-right-radius:14px}
+@media (min-width:621px){.edit .ws .who:first-child{margin-left:-10px}}
+#notime{display:inline-grid;place-items:center;min-width:2.25rem}#notime svg{width:1.05rem;height:1.05rem;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round}
+details.to:not(.dest)>summary{display:flex;align-items:center;gap:7px;list-style:none}details.to:not(.dest)>summary::-webkit-details-marker{display:none}details.to:not(.dest)>summary::before{content:"";width:.45em;height:.45em;margin:0 3px;border:solid currentColor;border-width:0 1.6px 1.6px 0;transform:rotate(-45deg);transition:transform .15s}details.to[open]:not(.dest)>summary::before{transform:rotate(45deg) translate(-1px,-1px)}
+/* 골라 보는 중에 남은 일이 없을 때 */
+#wsum:has(.wnone){flex-wrap:wrap;gap:2px 16px}#wsum .wnone{flex:1 0 100%;line-height:1.45}
+/* 업무 복사: 빠진 캘린더 일 */
+.share .two-btn{flex-wrap:wrap}.share .miss{flex:1 0 100%;display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:40px;margin:-4px 0 0;font-size:.9375rem;color:var(--ink)}.share .miss[hidden]{display:none}.share .miss button{flex:none;min-height:44px;padding:0 4px;color:var(--key);font-weight:700}#s-src .look{box-shadow:0 0 0 2px var(--wood);border-radius:8px;padding-inline:6px}
+@media (max-width:620px){
+ /* 폰의 알림: 아래 메뉴 바로 위의 낮은 띠 */
+ #toast.on{left:12px;right:12px;width:auto;max-width:none;transform:none;min-height:48px;padding:0 6px 0 16px;gap:8px;font-size:.9375rem;line-height:1.35;bottom:calc(68px + env(safe-area-inset-bottom))!important}#toast span{flex:1;padding:8px 0}#toast button{padding:0 10px;min-height:44px;white-space:nowrap}
+ /* 폰 위쪽: 그림 옆에 글자 */
+ .top #filter .dd{display:flex;align-items:center;gap:4px;width:auto!important;min-width:44px;height:44px;padding:0 6px!important;white-space:nowrap;border-radius:10px}.top #filter .dd em{display:block!important;font-size:.875rem;line-height:1.4;letter-spacing:-.02em;max-width:5em;overflow:hidden;text-overflow:ellipsis}.top #filter .dd svg{width:1.05rem;height:1.05rem;flex:none}}
+@media (max-width:374px){.top #filter .dd svg{display:none}}
+html:not(.wide) :is(#day,.mh,.tmh) .chip{color:var(--chalk)}html:not(.wide) :is(#day,.mh,.tmh) .chip>*{color:inherit;opacity:1}html:not(.wide) :is(#day,.mh,.tmh) .chip .own::before{background:color-mix(in srgb,var(--c) 52%,#fff)}
+@media (max-width:620px){.edit .fr:has(#notime){position:relative}.edit .fr .tm{padding-right:1.9rem}.edit .fr #notime{position:absolute;right:-6px;top:7px;min-width:2.1rem;padding:0}.edit .ef:not(.ask) .link{font-size:min(.9375rem,16px);padding:0 2px}}

@@ -2,13 +2,14 @@
 import { S, persist, changed, names, people, allCats, allDepts, colorOf } from '../state.js';
 import { $, $$, esc, wide } from '../ui.js';
 
-const NAME = { owner: '담당', cat: '분류' }, LIST = { owner: people, cat: allCats };
+const NAME = { owner: '담당·부서', cat: '분류' }, LIST = { owner: people, cat: allCats };
 const pic = d => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
 const PIC = { owner: pic('<circle cx="12" cy="7.8" r="4"/><path d="M4.6 20.300c.4-4.100 3.400-6.300 7.400-6.300s7 2.200 7.400 6.300z"/>'), cat: pic('<path d="M3.6 5.200v5.900c0 .6.2 1.100.6 1.500l7.500 7.500a2.100 2.100 0 0 0 3 0l5.400-5.400a2.100 2.100 0 0 0 0-3l-7.500-7.500a2.100 2.100 0 0 0-1.500-.6H5.200a1.600 1.600 0 0 0-1.600 1.600z"/><circle class="h" cx="8.300" cy="8.300" r="1.300"/>') };
 // 부서는 담당 메뉴 안에 함께 둔다
 const home = by => by === 'dept' ? 'owner' : by;
 let open = '';
-export const clearWho = () => { S.who = ''; persist('who', ''); changed(); $('#dpick, #mprev')?.focus({ preventScroll: true }); };
+// 부서를 골랐다가 지우면 처음처럼 담당 기준으로 돌아간다. 그래야 ‘담당별’에 사람이 나온다
+export const clearWho = () => { if (S.by === 'dept') { S.by = 'owner'; persist('by', 'owner'); } S.who = ''; persist('who', ''); changed(); $('#dpick, #mprev')?.focus({ preventScroll: true }); };
 const button = by => $(`.dd[data-by=${by}]`);
 
 export function mountFilter(root) {
@@ -44,7 +45,7 @@ export function drawFilter() {
   $$('.dd').forEach(b => {
     const k = b.dataset.by, on = k === home(S.by), who = on && S.who;
     b.classList.toggle('on', on); b.setAttribute('aria-expanded', open === k); b.setAttribute('aria-label', `${NAME[k]} 고르기${on ? `, 지금 ${who || '모두'}` : ''}`);
-    b.title = `${NAME[k]}${who ? `: ${who}` : ''}`; b.classList.toggle('has', !!who); b.style.setProperty('--c', who ? colorOf(who, S.by) : '');
+    b.title = `${NAME[k]}${who ? `: ${who}` : ''}`; b.classList.toggle('has', !!who); $('em', b).textContent = !wide() && who || NAME[k]; b.style.setProperty('--c', who ? colorOf(who, S.by) : '');
   });
   // 골라 보는 중이면 날짜 옆에 이름을 보여 주고, 누르면 모두 보기로 돌아간다
   $$('.chip').forEach(c => { c.hidden = !S.who; if (S.who) { c.style.setProperty('--c', colorOf(S.who)); c.innerHTML = `<span class="own">${esc(S.who)}</span><span aria-hidden="true">✕</span>`; c.setAttribute('aria-label', `${S.who}만 보는 중. 누르면 모두 보기`); } });

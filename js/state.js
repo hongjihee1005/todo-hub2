@@ -208,6 +208,19 @@ const patchItem = (i, ch) => i.kind === 'cal' ? G.patchEvent(i.src.slice(4), i, 
 export const same = g => S.groups.find(x => x.items.some(i => g.items.some(j => i.src === j.src && (i.eventId ? i.eventId === j.eventId : i.row === j.row))));
 export const canMove = g => !!g.date && !g.done && g.items.every(i => i.canEdit && !i.dateMerged);
 export async function moveTo(g, date) { const job = newJob(); await runJob(job, { d: {}, ch: { date }, edits: g.items }); await load(); return Object.entries(job.errs).map(([id, m]) => `${sourceOf(id).name}: ${m}`); }
+// 수정한 항목들을 고치기 전 값으로 되돌리는 함수를 만든다. 저장 위치로 다시 찾고, 그사이 같은 값이 된 칸은 건드리지 않는다
+export function undoEdit(edits, ch) {
+  const old = edits.map(i => ({ ...i })), keys = Object.keys(ch);
+  return async () => {
+    await load(); const errs = [];
+    for (const i of old) {
+      const x = S.items.find(j => j.src === i.src && (i.eventId ? i.eventId === j.eventId : i.row === j.row)); if (!x) { errs.push(`‘${i.title}’ 항목을 찾지 못했습니다.`); continue; }
+      const back = Object.fromEntries(keys.filter(k => (i[k] || '') !== (x[k] || '')).map(k => [k, i[k] || ''])); if (!Object.keys(back).length) continue;
+      const job = newJob(); await runJob(job, { d: {}, ch: back, edits: [x] }); errs.push(...Object.entries(job.errs).map(([id, m]) => `${sourceOf(id).name}: ${m}`));
+    }
+    await load(); return errs;
+  };
+}
 // 여러 일의 날짜를 차례로 옮긴다. plan: [[할 일, 새 날짜]]
 export async function moveMany(plan, step = () => {}) {
   const errs = [], done = []; let n = 0;

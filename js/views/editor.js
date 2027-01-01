@@ -1,7 +1,7 @@
 // 자세히 입력·수정 창
 import { addDays, fromISO, weekday, span12 } from '../core.js';
 import { store } from '../store.js';
-import { S, today, people, cats, depts, addDept, colorOf, targets, sourceOf, newJob, runJob, validate, load, changed, lostNote, canDelete, removeTask, seriesOf, remindOn, keepsMemo, persist } from '../state.js';
+import { S, today, people, cats, depts, addDept, colorOf, targets, sourceOf, newJob, runJob, validate, load, changed, lostNote, canDelete, removeTask, seriesOf, remindOn, keepsMemo, persist, undoEdit } from '../state.js';
 import { $, $$, esc, toast, openDialog, closeDialog } from '../ui.js';
 import { copyText, mailTag, fillMail } from './share.js';
 import { deptList } from './depts.js';
@@ -9,7 +9,7 @@ import { timeBox, setTime } from './timebox.js';
 import { KINDS, yearEnd, repeatText } from '../repeat.js';
 import { hasRemind, remindBy, remindAt, canDrive, saveFile, AuthError } from '../google.js';
 import { INFO, pic, tab, split, join, dial, texts, safeUrl, readRoll, writeRoll, freshRoll } from '../info.js';
-import { srcTag, again, undoAct, dateText } from './rows.js';
+import { srcTag, again, undoAct, dateText, backAct, brief, day1, moved } from './rows.js';
 // 폰에서는 공유 창을 열어 카카오톡 같은 앱을 고른다
 const canSend = !!navigator.share && matchMedia('(pointer:coarse)').matches;
 const WHEN = { eve: '전날 오후 6시', m60: '1시간 전', m10: '10분 전' }, EXTRA = { rep: '반복', cat: '분류', dept: '부서', ...INFO, roll: '회수표' }; // 쓸 때만 펼치는 칸
@@ -29,7 +29,7 @@ export function openEditor({ g, draft, picked = [], job = newJob(), onSaved = ()
   const root = openDialog(`<form autocomplete="off"><h2 class="vh">${g ? '할 일 수정' : '새 할 일'}</h2>
     <div class="eh"><button type="button" class="x" data-act="close" aria-label="닫기" title="닫기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button><textarea id="e-title" rows="1" maxlength="500" aria-label="할 일" placeholder="할 일">${esc(v.title)}</textarea></div>
     <div class="fr g"><label class="fl" for="e-date">${pic('date')}날짜</label><div><span class="dt"><input type="date" id="e-date" value="${esc(v.date)}"><b id="e-wd"></b></span><span class="jump" role="group" aria-label="날짜 바로 고르기"><button type="button" data-d="0">오늘</button><button type="button" data-d="1">내일</button><button type="button" data-d="mon"  aria-label="다음 월요일"><i>다음 </i>월요일</button></span>${merged ? '<p class="sub">병합된 날짜 칸이 있어, 그 시트의 날짜는 시트에서 직접 바꿔야 합니다.</p>' : ''}</div></div>
-    <div class="fr"><span class="fl">${pic('time')}시간</span><div><button type="button" id="addtime">시간 넣기</button><span class="tm">${timeBox(v.time, v.end, k => `id="e-${k}"`)}<button type="button" id="notime" aria-label="시간 지우기" title="시간 지우기">✕</button></span></div></div>
+    <div class="fr"><span class="fl">${pic('time')}시간</span><div><button type="button" id="addtime">시간 넣기</button><span class="tm">${timeBox(v.time, v.end, k => `id="e-${k}"`)}<button type="button" id="notime" aria-label="시간 지우기" title="시간 지우기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></span></div></div>
     ${g ? '' : `<div class="fr" data-info="rep" ${v.repeat ? '' : 'hidden'}><label class="fl" for="e-rep">${pic('repeat')}반복</label><div><select id="e-rep"><option value="">안 함</option>${Object.entries(KINDS).map(([k, n]) => `<option value="${k}" ${v.repeat?.f === k ? 'selected' : ''}>${n}</option>`).join('')}</select><span class="ru" hidden><input type="date" id="e-until" aria-label="반복이 끝나는 날짜" value="${esc(v.repeat?.until || '')}">까지</span><small id="e-reptext" role="status"></small></div></div>`}
     ${(g ? bells.length : picked.some(id => id.startsWith('cal:'))) ? `<div class="fr" id="e-bell"><span class="fl">${pic('bell')}알림</span><div><button type="button" class="tog" id="e-remind" aria-pressed="${g ? bells.every(hasRemind) : v.remind ?? remindOn()}">${remindAt().map(k => WHEN[k]).join(', ')}</button><small class="sub">${remindBy().map(m => ({ popup: '구글 캘린더 알림', email: '메일' }[m])).join(', ')}</small></div></div>` : ''}
     ${picks('owner', '담당', people())}${picks('cat', '분류', cats())}${picks('dept', '부서', depts())}
@@ -137,7 +137,8 @@ export function openEditor({ g, draft, picked = [], job = newJob(), onSaved = ()
     catch (x) { if (x instanceof AuthError) { S.needLogin = true; changed(); } msg.textContent = `파일을 드라이브에 저장하지 못했습니다. ${x.message}`; btn.disabled = false; btn.textContent = '다시 저장'; all.forEach(y => y.disabled = false); return; }
     delete fm.dataset.dirty; const ok = await runJob(job, { d, ch, edits, to }, status);
     if (job.ok.size && d.dept) parts(d.dept).forEach(addDept);
-    if (ok) { toast(`${[...job.ok].map(id => sourceOf(id).name).join(', ')}에 저장했습니다.`, !edits.length && undoAct([job])); if (fm.isConnected) closeDialog(); onSaved(); } else { showFailure(); if (S.needLogin) changed(); }
+    if (ok) { const at = [...job.ok].map(id => sourceOf(id).name).join(', '), only = edits.length && !to.length; // 고치기만 했으면 어디로 갔는지 알려 주고 되돌릴 수 있게 한다
+      toast(only && ch.date ? moved(d.title, ch.date) : only ? `${brief(d.title)}을(를) 고쳤습니다. 저장한 곳: ${at}` : !edits.length ? `${d.date ? day1(d.date) + ' ' : ''}${brief(d.title)}을(를) ${at}에 추가했습니다` : `${at}에 저장했습니다`, !edits.length ? undoAct([job]) : only && !('remind' in ch) ? backAct(undoEdit(edits, ch)) : null); if (fm.isConnected) closeDialog(); onSaved(); } else { showFailure(); if (S.needLogin) changed(); }
     if (job.ok.size) load();
   };
 }
