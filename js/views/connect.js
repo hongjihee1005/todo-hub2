@@ -1,7 +1,7 @@
 // 연결 화면: 시트, 캘린더, 내 이름, 설정 링크
 import * as C from '../core.js';
 import * as G from '../google.js';
-import { S, persist, load, changed, people, allCats, colorOf, setColor, PALETTE, viewCals, writable, calDefault, myName, setMyName, today } from '../state.js';
+import { S, refreshSite, persist, load, changed, people, allCats, colorOf, setColor, PALETTE, viewCals, writable, calDefault, myName, setMyName, today } from '../state.js';
 import { $, $$, esc, toast, openDialog, closeDialog, dlgHead } from '../ui.js';
 import { store } from '../store.js';
 import { srcTag } from './rows.js';
@@ -21,6 +21,7 @@ export function drawConnect() {
      <form id="addsheet" autocomplete="off"><label for="ssurl">시트 추가</label><div class="line"><input id="ssurl" placeholder="연결할 탭을 연 뒤 주소창의 주소를 붙여 넣으세요"><button class="btn main">연결</button></div><p class="msg bad" role="alert"></p></form></section>
    <section><h2>캘린더</h2><ul class="conn">${S.cals.map(c => `<li><div><b>${srcTag('cal:' + c.id)}</b>${writable(c) ? '' : '<small>보기 전용</small>'}</div>
      <label class="check"><input type="checkbox" data-view="${esc(c.id)}" ${viewCals().includes(c) ? 'checked' : ''}><span>보기</span></label>${writable(c) ? `<label class="check"><input type="checkbox" data-calon="${esc(c.id)}" ${calDefault(c) ? 'checked' : ''}><span>기본 저장</span></label>` : ''}</li>`).join('') || '<li><p class="none">로그인하면 캘린더 목록이 나옵니다.</p></li>'}</ul></section>
+   ${S.site.length ? `<section><h2>초등교사 홍지희 사이트</h2><p class="sub">사이트의 업무 화면이 이 브라우저에 읽어 둔 일정을 보기 전용으로 가져옵니다. 새 일정은 사이트의 업무 화면을 열면 들어옵니다.</p><ul class="conn">${S.site.map(s => `<li><div><b>${srcTag(s.id)}</b><small>${s.items.length}개${s.at ? `, ${new Date(s.at).toLocaleString('ko-KR', { month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit' })}에 읽음` : ''}</small></div><label class="check"><input type="checkbox" data-site="${esc(s.id)}" ${S.siteOff.includes(s.id) ? '' : 'checked'}><span>보기</span></label></li>`).join('')}</ul></section>` : ''}
    <section><h2>내 이름</h2><p class="sub">담당 칸에 자동으로 들어가고, 담당 목록에서 맨 위에 나옵니다.</p><input id="myname" aria-label="내 이름" value="${esc(myName())}"></section>
    ${palette('owner', '담당자 색', '자동으로 서로 다른 색을 줍니다. 마음에 드는 색을 눌러 바꾸세요.', people())}
    ${palette('cat', '분류 색', '시트에 ‘분류’ 열이 있으면 그 값으로, 없으면 시트나 캘린더 이름으로 나눕니다.', allCats())}
@@ -31,6 +32,7 @@ export function drawConnect() {
    <section><h2>단축키</h2><p class="sub">N 새 할 일, / 찾기, ↑ ↓ 목록 이동, Enter 열기</p></section>
    ${S.demo ? '' : '<section><button class="btn" id="logout">로그아웃</button></section>'}`;
   $('#myname').onchange = e => { setMyName(e.target.value.trim()); changed(); };
+  $$('[data-site]', el).forEach(x => x.onchange = () => { S.siteOff = x.checked ? S.siteOff.filter(k => k !== x.dataset.site) : [...S.siteOff, x.dataset.site]; persist('siteOff', S.siteOff); refreshSite(); });
   const saveCals = () => { S.calPick = { view: $$('[data-view]:checked', el).map(x => x.dataset.view), on: $$('[data-calon]:checked', el).map(x => x.dataset.calon) }; persist('calPick', S.calPick); load(); };
   $$('[data-view],[data-calon]', el).forEach(x => x.onchange = saveCals);
   $$('[data-on]', el).forEach(x => x.onchange = () => { S.sheets.find(s => s.id === x.dataset.on).on = x.checked; persist('sheets', S.sheets); changed(); });

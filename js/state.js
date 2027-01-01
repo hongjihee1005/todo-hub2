@@ -2,6 +2,7 @@
 import * as C from './core.js';
 import { planLayout, planItems, planTabs } from './plan.js';
 import * as M from './marks.js';
+import { readSite, siteSources, siteItems } from './site.js';
 import * as G from './google.js';
 import { store } from './store.js';
 
@@ -13,7 +14,7 @@ export const S = {
   items: [], groups: [], errors: [], loading: false, at: null, needLogin: false,
   from: C.addDays(today(), -31), to: C.addDays(today(), 93),
   view: 'week', by: store.get('by', 'owner'), month: today().slice(0, 7), calDay: today(),
-  q: '', done: false, who: store.get('who', store.get('mineOnly') ? store.get('myName', '') : ''), colors: store.get('colors', {}), far: false, full: false, fold: store.get('fold', false), marks: {}, pend: {},
+  q: '', done: false, who: store.get('who', store.get('mineOnly') ? store.get('myName', '') : ''), colors: store.get('colors', {}), far: false, full: false, fold: store.get('fold', false), marks: {}, pend: {}, site: [], siteOff: store.get('siteOff', []),
 };
 S.marks = store.get('marks', {}); S.pend = store.get('pend', {});
 { const old = M.upgrade(S.marks, S.sheets); if (Object.keys(old).length) { S.marks = old; S.pend = { ...old, ...S.pend }; store.set('marks', S.marks); store.set('pend', S.pend); } }
@@ -50,6 +51,7 @@ export const viewCals = () => S.cals.filter(c => S.calPick ? S.calPick.view.incl
 export const calDefault = c => S.calPick ? S.calPick.on.includes(c.id) : c.primary;
 export function sourceOf(id) {
   const s = S.sheets.findIndex(x => x.id === id); if (s >= 0) return { kind: 'sheet', name: S.sheets[s].name };
+  const w = S.site.find(x => x.id === id); if (w || id.startsWith('site:')) return { kind: 'sheet', name: w?.name || '사이트 일정' };
   const c = S.cals.findIndex(x => 'cal:' + x.id === id); return { kind: 'cal', name: S.cals[c]?.name || '캘린더' };
 }
 export const targets = () => [
@@ -70,7 +72,7 @@ export async function load() {
     for (const [ssId, cfgs] of books) jobs.push(loadBook(ssId, cfgs, fail));
     const items = (await Promise.all(jobs)).flat();
     if (no !== loadNo) return;
-    S.items = items; S.at = Date.now();
+    S.items = items.concat(fromSite()); S.at = Date.now();
     if (!S.demo) store.set('cache', { items, cals: S.cals, at: S.at });
   } catch (e) { if (no !== loadNo) return; fail('', e); }
   S.errors = errors; S.loading = false; S.groups = C.groupItems(S.items, marked); changed();
@@ -136,6 +138,8 @@ export async function setDone(g, done) {
   const ch = Object.fromEntries(g.items.map(i => [keyOf(i), done ? M.day() : 0]));
   keepMarks(M.merge(S.marks, ch), { ...S.pend, ...ch }); regroup(); syncMarks().catch(() => {}); return [];
 }
+function fromSite() { S.site = S.demo ? [] : siteSources(readSite(), S.sheets.map(s => s.ssId)); return siteItems(S.site, S.siteOff); }
+export function refreshSite() { if (S.demo) return; const next = [...S.items.filter(i => !i.site), ...fromSite()]; if (JSON.stringify(next) !== JSON.stringify(S.items)) { S.items = next; regroup(); } }
 const regroup = () => { S.groups = C.groupItems(S.items, marked); changed(); };
 // 다른 기기에서 한 체크를 받고, 이 기기에서 한 체크를 올린다. 한 번에 하나씩 돌린다
 let line = Promise.resolve();
