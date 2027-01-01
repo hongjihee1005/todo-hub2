@@ -2,7 +2,7 @@
 import * as G from './google.js';
 import { store } from './store.js';
 import { drawLogo } from './logo.js';
-import { S, load, onChange, restoreCache, persist } from './state.js';
+import { syncMarks, S, load, onChange, restoreCache, persist } from './state.js';
 import { $, $$, esc, toast, openDialog, closeDialog } from './ui.js';
 import { receiveLink, acceptIncoming } from './setup-link.js';
 import { mountQuick, drawQuick } from './views/quick.js';
@@ -53,12 +53,14 @@ function offerIncoming() {
 }
 async function startDemo() {
   const d = await import('./demo.js'); G.useTransport(d.demoTransport);
-  Object.assign(S, { demo: true, sheets: d.demoConfig(), calPick: null, items: [], groups: [], at: null, needLogin: false, who: '', colors: {} }); shell(); load();
+  Object.assign(S, { demo: true, sheets: d.demoConfig(), calPick: null, marks: {}, pend: {}, items: [], groups: [], at: null, needLogin: false, who: '', colors: {} }); shell(); load();
 }
 function welcome(err) {
   $('#app').innerHTML = `<div class="welcome"><h1>할 일을 한 번 쓰면 캘린더와 여러 시트에 함께 저장됩니다</h1><p>흩어진 업무를 한 화면에 모아 보고, 완료 표시까지 한 번에 합니다.</p>${err ? `<p class="warn">${esc(err)}</p>` : ''}
     <button class="btn main" data-act="login">구글로 로그인</button> <button class="btn" data-act="demo">예시로 둘러보기</button></div>`;
 }
+// 다른 기기에서 체크하고 돌아오면 바로 맞춘다
+document.addEventListener('visibilitychange', () => { if (!document.hidden && S.at && !S.demo && G.loggedIn()) syncMarks().catch(() => {}); });
 const actions = { refresh: load, close: closeDialog, login: () => G.login(), demo: startDemo, exitdemo: () => location.reload() };
 document.addEventListener('keydown', e => {
   if (e.ctrlKey || e.metaKey || e.altKey || e.isComposing || e.target.closest('input,textarea,select,dialog')) return;

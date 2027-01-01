@@ -235,9 +235,8 @@ export function eventTimes(f, tz, old) {
 
 /* ---------- 여러 곳의 같은 일 묶기 ---------- */
 const norm = s => s.replace(/\s+/g, '').toLowerCase();
-// 원본에 완료를 적을 수 없는 일(계획표, 공휴일 등)은 앱 안에서만 체크한다. 시트는 줄이 밀릴 수 있어 내용으로 기억한다
-export const markKey = i => i.src + '#' + (i.eventId || [i.date, i.time, i.title].join('|'));
-export function groupItems(items, marks = {}) {
+// 완료 체크는 앱 안에만 적고(marks.js) 원본은 바꾸지 않는다. 원본에 이미 완료로 적힌 일(closed)도 완료로 본다
+export function groupItems(items, marked = () => false) {
   const groups = [], index = new Map();
   for (const it of items) {
     const key = it.date && norm(it.title) + '|' + it.date;
@@ -251,13 +250,13 @@ export function groupItems(items, marks = {}) {
   }
   return groups.map(({ items }) => {
     const pick = f => items.map(i => i[f]).find(Boolean) || '';
-    const track = items.filter(i => i.canDone), nDone = track.filter(i => i.done).length, local = !track.length;
+    const track = items.filter(i => i.canDone), nDone = track.filter(i => i.done).length, closed = track.length > 0 && nDone === track.length, done = closed || items.some(marked);
     return {
       plan: items.every(i => i.plan),
       id: items.map(i => i.src + '#' + (i.eventId || i.row)).join('+'), items,
       title: items[0].title, date: pick('date'), dateText: pick('dateText'), time: pick('time'), end: pick('end'), timeText: pick('timeText'),
       until: pick('until'), owner: items.find(i => i.kind === 'sheet' && i.owner)?.owner || pick('owner'), memo: pick('memo'), cat: pick('cat'),
-      canDone: true, local, done: local ? items.some(i => i.done || markKey(i) in marks) : nDone === track.length, partial: nDone > 0 && nDone < track.length,
+      canDone: true, closed, done, partial: !done && nDone > 0,
       // 지난 일을 '밀린 업무'로 볼지: 완료 열이 있는 시트이거나 이 앱에서 넣은 일정일 때만
       tracked: items.some(i => i.own || (i.kind === 'sheet' && i.canDone)),
     };

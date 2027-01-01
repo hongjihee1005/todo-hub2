@@ -32,8 +32,8 @@ export const list = (gs, short) => `<ul class="list">${gs.map(g => row(g, short)
 export async function tick(id, done, box) {
   const g = S.groups.find(x => x.id === id); if (!g) return; box.disabled = true;
   const errs = await setDone(g, done);
-  if (errs.length) return toast(errs.join(' / '));
-  toast(done ? `‘${g.title}’ 완료${g.local ? ' (내 앱에서만)' : ''}` : '완료 표시를 지웠습니다.', { label: '되돌리기', run: async () => {
+  if (errs.length) { box.disabled = false; box.checked = !done; } if (errs.length) return toast(errs.join(' / '));
+  toast(done ? `‘${g.title}’ 완료` : '완료 표시를 지웠습니다.', { label: '되돌리기', run: async () => {
     const now = S.groups.find(x => x.id === id), e = now ? await setDone(now, !done) : ['항목을 찾지 못했습니다. 새로고침 후 다시 해 주세요.'];
     toast(e.length ? e.join(' / ') : '되돌렸습니다.');
   } });

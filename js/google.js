@@ -32,7 +32,7 @@ export function finishLogin() {
   store.set('token', { t: q.get('access_token'), exp: Date.now() + Number(q.get('expires_in') || 3600) * 1000 });
   return { ok: true };
 }
-export function logout() { ['token', 'email', 'cache'].forEach(k => store.del(k)); }
+export function logout() { ['token', 'email', 'cache', 'marks'].forEach(k => store.del(k)); }
 
 async function call(method, url, body, tried) {
   let status, data;
@@ -91,6 +91,18 @@ export async function patchEvent(calId, item, ch) {
   if ('cat' in ch) b.extendedProperties = { private: { ...item.ev.extendedProperties?.private, todohubCat: ch.cat } };
   if ('date' in ch || 'time' in ch || 'end' in ch) Object.assign(b, eventTimes({ date: ch.date ?? item.date, time: ch.time ?? item.time, end: 'end' in ch ? ch.end : '' }, tz(), item.ev));
   if (Object.keys(b).length) await call('PATCH', `${CAL}/calendars/${encodeURIComponent(calId)}/events/${encodeURIComponent(item.eventId)}`, b);
+}
+
+// 완료 체크 기록: 내 캘린더의 2000년 1월 1일 일정 하나에 앱 전용 값으로 둔다. 번호가 정해져 있어 어느 기기에서나 찾는다
+const MARKS = CAL + '/calendars/primary/events', MARK_ID = 'todohubmarks';
+export async function readMarks() {
+  try { const e = await call('GET', `${MARKS}/${MARK_ID}`), props = e.extendedProperties?.private; return { exists: true, found: e.status !== 'cancelled' && !!props?.todohubMarks, props }; }
+  catch (e) { if (e.status === 404 || e.status === 410) return { exists: false, found: false }; throw e; }
+}
+export function writeMarks(props, exists) {
+  const b = { summary: '할일모아 완료 체크 기록 (지우지 마세요)', description: '할일모아 앱이 PC와 폰의 완료 체크를 맞추는 데 씁니다.', start: { date: '2000-01-01' }, end: { date: '2000-01-02' }, status: 'confirmed',
+    transparency: 'transparent', visibility: 'private', reminders: { useDefault: false }, extendedProperties: { private: props } };
+  return exists ? call('PUT', `${MARKS}/${MARK_ID}`, b) : call('POST', MARKS, { id: MARK_ID, ...b });
 }
 
 /* ---------- 시트 ---------- */

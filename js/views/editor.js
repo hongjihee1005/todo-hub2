@@ -53,7 +53,7 @@ export function openEditor({ g, draft, picked = [], job = newJob(), onSaved = ()
   fm.oninput = e => { dirty(); drawWho(); drawDate(); if (e.target.matches('textarea')) grow(e.target); };
   fm.onsubmit = async e => {
     e.preventDefault();
-    const d = Object.fromEntries(KEYS.map(k => [k, (k === 'title' ? $('#e-title').value.replace(/\s*\n\s*/g, ' ') : $('#e-' + k).value).trim()])); d.done = g?.done || false;
+    const d = Object.fromEntries(KEYS.map(k => [k, (k === 'title' ? $('#e-title').value.replace(/\s*\n\s*/g, ' ') : $('#e-' + k).value).trim()])); d.done = false;
     const ch = g ? Object.fromEntries(KEYS.filter(k => d[k] !== (v[k] || '')).map(k => [k, d[k]])) : {};
     const to = $$('[name=to]:checked', fm).map(x => ts.find(t => t.id === x.value)), edits = g && Object.keys(ch).length ? g.items.filter(i => i.canEdit && (Object.keys(ch).some(k => k !== 'cat') || holdsCat(i))) : [];
     msg.textContent = validate(d, to.some(t => t.kind === 'cal') || edits.some(i => i.kind === 'cal')) || (!to.length && !edits.length ? (g ? locked ? '보기 전용이라 여기서 고칠 수 없습니다. 원래 시트나 캘린더에서 고치거나, ‘다른 곳에도 추가’로 옮겨 적어 주세요.' : ch.cat != null ? '이 시트에는 분류 열이 연결되어 있지 않습니다. 시트에 ‘분류’ 열을 만들고 설정의 ‘열 연결’에서 골라 주세요.' : '바뀐 내용이 없습니다.' : '저장할 곳을 하나 이상 골라 주세요.') : '');

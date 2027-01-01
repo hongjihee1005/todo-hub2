@@ -71,7 +71,7 @@ async function mapping(ssId, gid, old, plain) {
       <div class="scroll" tabindex="0" role="region" aria-label="시트 미리보기"><table><thead><tr>${idx.map(i => `<th class="${roleOf(i) ? 'used' : ''}"><select id="m-c${i}" data-col="${i}" aria-label="${C.colLetter(i)}열 역할"><option value="">안 씀</option>${C.FIELDS.map(f => `<option value="${f}" ${roleOf(i) === f ? 'selected' : ''}>${ROLE[f]}</option>`).join('')}</select></th>`).join('')}</tr></thead>
       <tbody>${rows.slice(from, from + 5).map((r, n) => `<tr class="${n ? '' : 'h'}">${idx.map(c => `<td class="${roleOf(c) ? 'used' : ''}">${esc(cell(r[c], c))}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
       <p class="found" role="status">${m.cols.title == null ? '‘할 일’ 열을 골라 주세요.' : `할 일 ${found.length}개, 날짜를 읽은 일 ${found.filter(i => i.date).length}개, 완료 ${found.filter(i => i.done).length}개`}</p>
-      <div class="three">${m.cols.status != null ? `<label>완료일 때 적을 값<input id="m-doneVal" value="${esc(m.doneVal)}"></label><label>아직일 때 적을 값<input id="m-openVal" value="${esc(m.openVal)}" placeholder="비워 둠"></label>` : ''}<label>연도 없는 날짜의 시작 달<input type="month" id="m-startYM" required value="${m.startYM}"></label></div>
+      <div class="three">${m.cols.status != null ? `<label>완료로 볼 값<input id="m-doneVal" value="${esc(m.doneVal)}"></label><label>새 할 일에 적을 값<input id="m-openVal" value="${esc(m.openVal)}" placeholder="비워 둠"></label>` : ''}<label>연도 없는 날짜의 시작 달<input type="month" id="m-startYM" required value="${m.startYM}"></label></div>
       <p class="sub">연도 없이 적힌 날짜는 시작 달부터 1년 안의 날짜로 봅니다.${m.cols.status != null ? ' 체크박스 열이면 완료 값을 TRUE와 FALSE로 두세요.' : ''}</p><p class="msg bad" role="alert"></p><button class="btn main wide">연결 저장</button></form>`, 'wide');
     $('.scroll', el).scrollLeft = keep;
     $('form', el).onchange = async e => {
@@ -84,7 +84,7 @@ async function mapping(ssId, gid, old, plain) {
     };
     $('form', el).onsubmit = e => {
       e.preventDefault(); if (m.cols.title == null) return void ($('.msg', el).textContent = '‘할 일’ 열은 꼭 골라야 합니다.');
-      if (m.cols.status != null && !m.doneVal) return void ($('.msg', el).textContent = '완료일 때 적을 값을 넣어 주세요.');
+      if (m.cols.status != null && !m.doneVal) return void ($('.msg', el).textContent = '완료로 볼 값을 넣어 주세요.');
       const cfg = { on: true, ...m, ...(planLayout(rows, tab.name) ? { plan: false } : {}), name: $('#m-name').value.trim() || info.title, id: old?.id || 's' + crypto.randomUUID().slice(0, 8), ssId, gid: tab.gid, header: (rows[m.headerRow - 1] || []).map(String) };
       S.sheets = old ? S.sheets.map(s => s.id === old.id ? cfg : s) : [...S.sheets, cfg];
       persist('sheets', S.sheets); toast(`‘${cfg.name}’을(를) 연결했습니다.`); closeDialog(); load();

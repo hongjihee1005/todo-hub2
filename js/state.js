@@ -1,6 +1,7 @@
 // 앱 상태, 불러오기, 저장. 화면 코드는 여기 함수를 부르고 onChange로 다시 그린다
 import * as C from './core.js';
 import { planLayout, planItems, planTabs } from './plan.js';
+import * as M from './marks.js';
 import * as G from './google.js';
 import { store } from './store.js';
 
@@ -12,8 +13,12 @@ export const S = {
   items: [], groups: [], errors: [], loading: false, at: null, needLogin: false,
   from: C.addDays(today(), -31), to: C.addDays(today(), 93),
   view: 'week', by: store.get('by', 'owner'), month: today().slice(0, 7), calDay: today(),
-  q: '', done: false, who: store.get('who', store.get('mineOnly') ? store.get('myName', '') : ''), colors: store.get('colors', {}), far: false, full: false, fold: store.get('fold', false), marks: store.get('marks', {}),
+  q: '', done: false, who: store.get('who', store.get('mineOnly') ? store.get('myName', '') : ''), colors: store.get('colors', {}), far: false, full: false, fold: store.get('fold', false), marks: {}, pend: {},
 };
+S.marks = store.get('marks', {}); S.pend = store.get('pend', {});
+{ const old = M.upgrade(S.marks, S.sheets); if (Object.keys(old).length) { S.marks = old; S.pend = { ...old, ...S.pend }; store.set('marks', S.marks); store.set('pend', S.pend); } }
+const keyOf = i => M.markKey(i, S.sheets.find(s => s.id === i.src)?.ssId), marked = i => keyOf(i) in S.marks;
+const keepMarks = (marks, pend) => { S.marks = marks; S.pend = pend; persist('marks', marks); persist('pend', pend); };
 let listener = () => {};
 export const onChange = f => { listener = f; };
 export const changed = () => listener();
@@ -60,6 +65,7 @@ export async function load() {
     S.cals = await G.listCalendars();
     const me = S.cals.find(c => c.primary); if (me && !S.demo) store.set('email', me.id);
     const jobs = viewCals().map(c => G.listEvents(c.id, S.from, S.to).then(es => es.map(e => C.eventToItem(e, c))).catch(e => fail(c.name, e)));
+    jobs.push(syncMarks().then(() => []).catch(e => fail('완료 체크 맞추기', e)));
     const books = new Map(); for (const s of S.sheets) books.set(s.ssId, [...(books.get(s.ssId) || []), s]);
     for (const [ssId, cfgs] of books) jobs.push(loadBook(ssId, cfgs, fail));
     const items = (await Promise.all(jobs)).flat();
@@ -67,7 +73,7 @@ export async function load() {
     S.items = items; S.at = Date.now();
     if (!S.demo) store.set('cache', { items, cals: S.cals, at: S.at });
   } catch (e) { if (no !== loadNo) return; fail('', e); }
-  S.errors = errors; S.loading = false; S.groups = C.groupItems(S.items, S.marks); changed();
+  S.errors = errors; S.loading = false; S.groups = C.groupItems(S.items, marked); changed();
 }
 async function loadBook(ssId, cfgs, fail) {
   try {
@@ -84,7 +90,7 @@ async function loadBook(ssId, cfgs, fail) {
     return items.concat(rest.flatMap(([c, t, rows]) => G.headerChanged(rows, c) ? fail(c.name, new Error('열 구성이 바뀌었습니다. 연결 화면에서 열을 다시 연결해 주세요.')) : C.rowsToItems(rows, t.merges, c)));
   } catch (e) { return cfgs.flatMap(c => fail(c.name, e)); }
 }
-export function restoreCache() { const c = store.get('cache'); if (c && store.get('email')) { S.items = c.items; S.cals = c.cals; S.at = c.at; S.groups = C.groupItems(S.items, S.marks); } }
+export function restoreCache() { const c = store.get('cache'); if (c && store.get('email')) { S.items = c.items; S.cals = c.cals; S.at = c.at; S.groups = C.groupItems(S.items, marked); } }
 export function ensureRange(from, to) { if (from >= S.from && to <= S.to) return; if (from < S.from) S.from = from; if (to > S.to) S.to = to; load(); }
 
 /* ---------- 고르기 ---------- */
@@ -125,12 +131,18 @@ export const same = g => S.groups.find(x => x.items.some(i => g.items.some(j => 
 export const canMove = g => !!g.date && !g.done && g.items.every(i => i.canEdit && !i.dateMerged);
 export async function moveTo(g, date) { const job = newJob(); await runJob(job, { d: {}, ch: { date }, edits: g.items }); await load(); return Object.entries(job.errs).map(([id, m]) => `${sourceOf(id).name}: ${m}`); }
 export async function setDone(g, done) {
-  if (g.local) { // 이 기기에만 기억한다. 1년 넘은 표시는 지운다
-    const m = Object.fromEntries(Object.entries(S.marks).filter(([, t]) => t > Date.now() - 4e10));
-    for (const i of g.items) if (done) m[C.markKey(i)] = Date.now(); else delete m[C.markKey(i)];
-    S.marks = m; persist('marks', m); S.groups = C.groupItems(S.items, m); changed(); return [];
-  }
-  const errs = [];
-  for (const i of g.items.filter(i => i.canDone && i.done !== done)) try { await patchItem(i, { done }); } catch (e) { if (e instanceof G.AuthError) S.needLogin = true; errs.push(`${sourceOf(i.src).name}: ${e.message}`); }
-  await load(); return errs;
+  if (g.closed) return ['원본에 완료로 적혀 있는 일이라 시트나 캘린더에서 고쳐야 합니다.'];
+  // 못 올렸으면 다음에 불러올 때 다시 올린다
+  const ch = Object.fromEntries(g.items.map(i => [keyOf(i), done ? M.day() : 0]));
+  keepMarks(M.merge(S.marks, ch), { ...S.pend, ...ch }); regroup(); syncMarks().catch(() => {}); return [];
 }
+const regroup = () => { S.groups = C.groupItems(S.items, marked); changed(); };
+// 다른 기기에서 한 체크를 받고, 이 기기에서 한 체크를 올린다. 한 번에 하나씩 돌린다
+let line = Promise.resolve();
+export const syncMarks = () => (line = line.catch(() => {}).then(async () => {
+  if (S.demo) return;
+  const far = await G.readMarks(), sent = { ...S.pend }, base = far.found ? M.unpack(far.props) : S.marks, next = M.merge(base, sent);
+  if (Object.keys(sent).length || (!far.found && Object.keys(next).length)) await G.writeMarks(M.pack(next), far.exists);
+  const pend = Object.fromEntries(Object.entries(S.pend).filter(([k, v]) => sent[k] !== v)), now = M.merge(next, pend), diff = JSON.stringify(Object.keys(now).sort()) !== JSON.stringify(Object.keys(S.marks).sort());
+  keepMarks(now, pend); if (diff) regroup();
+}));
