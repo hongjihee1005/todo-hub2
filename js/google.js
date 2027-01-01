@@ -37,7 +37,7 @@ export function finishLogin() {
   const drive = got.includes(DRIVE_SCOPE); store.set('drive', drive);
   return { ok: true, ask: o.ask, ...(o.ask && !drive && { error: '드라이브 항목에 체크하지 않아 파일 저장을 켜지 않았습니다.' }) };
 }
-export function logout() { ['token', 'email', 'cache', 'marks', 'drive', 'folder', 'news', 'trash', 'shareSrc', 'popSent', 'depts'].forEach(k => store.del(k)); }
+export function logout() { ['token', 'email', 'cache', 'marks', 'drive', 'folder', 'news', 'trash', 'shareSrc', 'popSent', 'depts', 'ringTest'].forEach(k => store.del(k)); }
 
 async function call(method, url, body, tried) {
   let status, data;
@@ -118,12 +118,18 @@ export async function listEvents(calId, fromISO, toISO) {
 const tz = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
 const clean = t => Object.fromEntries(Object.entries(t).filter(([, v]) => v !== null));
 // 전날 오후 6시 알림. 구글은 시작 몇 분 전인지로 적는다(종일 일정은 0시가 시작)
-const before = time => 360 + (time ? +time.slice(0, 2) * 60 + +time.slice(3) : 0), ours = (r, time) => ['popup', 'email'].includes(r.method) && r.minutes === before(time);
+const before = time => 360 + (time ? +time.slice(0, 2) * 60 + +time.slice(3) : 0), ours = (r, time) => ['popup', 'email'].includes(r.method) && [before(time), ...wanted(time)].includes(r.minutes);
+// 언제 알릴지: eve(전날 오후 6시), m60·m10(시간이 있는 일의 1시간 전·10분 전). 시간이 없는 일은 늘 전날 오후 6시
+const LEAD = { m60: 60, m10: 10 };
+export const remindAt = () => { const xs = (store.get('remindAt') || []).filter(k => k === 'eve' || LEAD[k]); return xs.length ? xs : ['eve']; };
+const wanted = time => { const xs = remindAt().map(k => k === 'eve' ? before(time) : time ? LEAD[k] : null).filter(n => n != null); return (xs.length ? xs : [before(time)]).sort((a, b) => b - a); };
 // 알림을 받는 방법: popup(구글 캘린더 알림), email(메일)
 export const remindBy = () => { const xs = (store.get('remindBy') || []).filter(m => ['popup', 'email'].includes(m)); return xs.length ? xs : ['popup']; };
 export const hasRemind = i => !i.ev?.reminders?.useDefault && !!i.ev?.reminders?.overrides?.some(r => ours(r, i.time));
+// 메일은 가장 이른 때 한 번만, 캘린더 알림은 고른 때마다
+const rings = time => remindBy().flatMap(method => (method === 'email' ? wanted(time).slice(0, 1) : wanted(time)).map(minutes => ({ method, minutes })));
 // 회의 30분 전 같은 그 캘린더의 평소 알림은 그대로 두고 더한다
-const withRemind = (time, others) => ({ useDefault: false, overrides: [...remindBy().map(method => ({ method, minutes: before(time) })), ...(time ? others.filter(r => !ours(r, time)) : [])].slice(0, 5) });
+const withRemind = (time, others) => ({ useDefault: false, overrides: [...rings(time), ...(time ? others.filter(r => !ours(r, time)) : [])].slice(0, 5) });
 // eventId를 앱이 정하므로 같은 저장을 다시 눌러도 일정이 두 개 생기지 않는다
 export async function createEvent(calId, f, eventId, defaults = []) {
   const t = eventTimes(f, tz());
@@ -146,6 +152,13 @@ export async function patchEvent(calId, item, ch, defaults = []) {
   if (Object.keys(b).length) await call('PATCH', `${CAL}/calendars/${encodeURIComponent(calId)}/events/${encodeURIComponent(item.eventId)}`, b);
 }
 
+// 알림 시험: 5분 뒤 일정을 만들고 3분 전에 울리게 해, 2분쯤 뒤 폰이 울리는지 본다
+export async function testRemind() {
+  const at = new Date(Date.now() + 3e5), end = new Date(+at + 6e5), id = crypto.randomUUID().replace(/-/g, '');
+  await call('POST', `${CAL}/calendars/primary/events`, { id, summary: '알림 시험 (지워도 됩니다)', start: { dateTime: at.toISOString() }, end: { dateTime: end.toISOString() }, transparency: 'transparent', reminders: { useDefault: false, overrides: remindBy().map(method => ({ method, minutes: 3 })) } });
+  return id;
+}
+export const endTest = id => deleteEvent('primary', { eventId: id });
 export async function deleteEvent(calId, item) {
   try { await call('DELETE', `${CAL}/calendars/${encodeURIComponent(calId)}/events/${encodeURIComponent(item.eventId)}`); } catch (e) { if (e.status !== 404 && e.status !== 410) throw e; }
 }
