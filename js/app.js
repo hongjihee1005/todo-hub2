@@ -3,7 +3,7 @@ import * as G from './google.js';
 import { watchDrop } from './views/importer.js';
 import { store } from './store.js';
 import { drawLogo } from './logo.js';
-import { syncMarks, refreshSite, S, load, onChange, restoreCache, persist } from './state.js';
+import { syncMarks, refreshSite, S, load, onChange, changed, restoreCache, persist } from './state.js';
 import { $, $$, esc, toast, openDialog, closeDialog } from './ui.js';
 import { receiveLink, acceptIncoming } from './setup-link.js';
 import { mountQuick, drawQuick } from './views/quick.js';
@@ -79,11 +79,12 @@ addEventListener('hashchange', route);
 function start() {
   if (!G.configured()) return startDemo(); // 구글 연결 설정 전에는 예시로 연다
   const linkError = receiveLink(), r = G.finishLogin(), email = store.get('email');
-  if (r?.error && !(r.silent && email)) return welcome(r.error);
+  if (r?.error && !((r.silent || r.ask) && email)) return welcome(r.error);
   if (!G.loggedIn() && email && !r && navigator.onLine) return G.login(true); // 로그인했던 기기는 화면 없이 갱신
-  restoreCache();
+  restoreCache(); if (r?.ask) location.hash = '#connect';
   if (G.loggedIn()) { shell(); offerIncoming(); load(); } else if (email) { S.needLogin = true; shell(); } else welcome();
   if (linkError) toast(linkError);
+  if (r?.ask) { if (r.error) toast(r.error); else G.driveFolder().then(() => { toast('파일 저장을 켰습니다.'); changed(); }).catch(e => { S.driveErr = e.message; changed(); }); }
 }
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 document.documentElement.dataset.size = store.get('size') || '';

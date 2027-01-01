@@ -9,7 +9,7 @@ const P = {
   memo: '<path d="M5 6.500h14M5 12h14M5 17.500h8"/>',  plus: '<path d="M12 5v14M5 12h14"/>', camera: '<path d="M4 7.5h3.5L9 5h6l1.5 2.5H20v11H4z"/><circle cx="12" cy="12.8" r="3.3"/>', file: '<path d="M13.5 3H6.5v18h11V7zM13.5 3v4h4"/>', save: '<path d="M3.5 6h6l2 2.500h9V19h-17z"/>',
 };
 export const pic = k => `<svg class="pic" viewBox="0 0 24 24" aria-hidden="true">${P[k]}</svg>`;
-export const INFO = { place: '장소', phone: '전화', url: '링크' };
+export const INFO = { place: '장소', phone: '전화', url: '링크', file: '파일' };
 const PHONE = /(?<![\d-])(?:0\d{1,2}[-.) ]\s?\d{3,4}[-. ]\d{4}|1[5-9]\d\d-\d{4})(?![\d-])/, URLS = /(?:https?:\/\/|www\.)[^\s<>"'‘’“”]+/i;
 export const findPhone = s => s.match(PHONE)?.[0].replace(/[.) ]+/g, '-') || '';
 // 웹 주소만 연다(javascript: 같은 것은 버린다)
@@ -17,11 +17,11 @@ export const safeUrl = s => { const t = String(s || '').trim().replace(/[)\].,]+
 export const findUrl = s => s.match(URLS)?.[0].replace(/[)\].,]+$/, '') || '';
 // 고칠 때: 정해진 모양의 줄만 칸으로 나누고 나머지는 메모에 그대로 둔다
 export function split(memo) {
-  const out = { place: '', phone: '', url: '' }, rest = [];
-  for (const l of String(memo || '').split('\n')) { const m = l.match(/^(장소|전화|링크): (.+)$/), k = m && Object.keys(INFO).find(x => INFO[x] === m[1]); if (k && !out[k]) out[k] = m[2].trim(); else rest.push(l); }
+  const out = { place: '', phone: '', url: '', file: '' }, rest = [];
+  for (const l of String(memo || '').split('\n')) { const m = l.match(/^(장소|전화|링크|파일): (.+)$/), k = m && Object.keys(INFO).find(x => INFO[x] === m[1]); if (k && !out[k]) out[k] = m[2].trim(); else rest.push(l); }
   return { ...out, note: rest.join('\n') };
 }
 export const join = d => [...Object.keys(INFO).map(k => d[k]?.trim() && `${INFO[k]}: ${d[k].trim().replace(/\s*\n\s*/g, ' ')}`), d.note?.trim()].filter(Boolean).join('\n');
 // 보여 줄 때: 다른 사람이 자유롭게 적은 글에서도 찾는다
-export const infoOf = g => { const s = split(g.memo), all = `${g.title}\n${s.note}`; return { place: s.place, phone: findPhone(s.phone) || findPhone(all), url: safeUrl(s.url || findUrl(all)) }; };
-export const actions = ({ phone, url }, name) => (phone ? `<a class="act" href="tel:${phone.replace(/\D/g, '')}" title="전화 ${esc(phone)}" aria-label="${esc(name)}, ${esc(phone)}에 전화">${pic('phone')}<span>전화</span></a>` : '') + (url ? `<a class="act" href="${esc(url)}" target="_blank" rel="noopener noreferrer" title="${esc(url)}" aria-label="${esc(name)}, 링크 열기">${pic('url')}<span>링크</span></a>` : '');
+export const infoOf = g => { const s = split(g.memo), all = `${g.title}\n${s.note}`; return { place: s.place, phone: findPhone(s.phone) || findPhone(all), url: safeUrl(s.url || findUrl(all)), file: safeUrl(s.file) }; };
+export const actions = ({ phone, url, file }, name) => (phone ? `<a class="act" href="tel:${phone.replace(/\D/g, '')}" title="전화 ${esc(phone)}" aria-label="${esc(name)}, ${esc(phone)}에 전화">${pic('phone')}<span>전화</span></a>` : '') + (url ? `<a class="act" href="${esc(url)}" target="_blank" rel="noopener noreferrer" title="${esc(url)}" aria-label="${esc(name)}, 링크 열기">${pic('url')}<span>링크</span></a>` : '') + (file ? `<a class="act" href="${esc(file)}" target="_blank" rel="noopener noreferrer" title="파일 열기" aria-label="${esc(name)}, 파일 열기">${pic('file')}<span>파일</span></a>` : '');

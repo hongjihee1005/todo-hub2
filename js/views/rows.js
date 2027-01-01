@@ -23,7 +23,7 @@ function when(g, short) {
 const check = g => g.canDone ? `<label class="tick"><input type="checkbox" data-done="${esc(g.id)}" ${g.done ? 'checked' : ''} aria-label="${esc(g.title)} 완료"></label>` : '<span class="tick"></span>';
 const place = g => { const p = infoOf(g).place; return p ? ` <span class="pl">${pic('place')}${esc(p)}</span>` : ''; };
 // 낮은 줄에는 단추 대신 작은 그림만 둔다. 누르면 수정 창에서 걸거나 열 수 있다
-const glyph = g => { const i = infoOf(g), s = (i.phone ? pic('phone') : '') + (i.url ? pic('url') : ''); return s && `<span class="gl">${s}</span>`; };
+const glyph = g => { const i = infoOf(g), s = (i.phone ? pic('phone') : '') + (i.url ? pic('url') : '') + (i.file ? pic('file') : ''); return s && `<span class="gl">${s}</span>`; };
 // 시간표에 놓는 칸
 export const block = (g, pos, small) => `<div class="blk tint ${g.done ? 'done' : ''} ${small ? 'small' : ''}" style="--c:${colorFor(g)};${pos}">${g.canDone ? check(g) : ''}<button class="open" data-open="${esc(g.id)}"><span class="t">${esc(g.title)}</span><span class="o">${[tag(g), esc(clock(g))].filter(Boolean).join(', ')}${place(g)}</span></button></div>`;
 export function row(g, short) {

@@ -130,7 +130,9 @@ export function validate(d, hasCal) {
 // 적었지만 그 시트에 열이 없어 저장되지 않을 내용을 미리 알린다
 const LABEL = { date: '날짜', time: '시간', owner: '담당', cat: '분류', memo: '메모' };
 export const lostNote = (to, ds) => to.filter(t => t.kind === 'sheet').map(t => [t.name, Object.keys(LABEL).filter(k => t.cfg.cols[k] == null && ds.some(d => d[k]))]).filter(([, ks]) => ks.length)
-  .map(([n, ks]) => `‘${n}’ 시트에는 ${ks.map(k => LABEL[k]).join(', ')} 열이 없어 그 내용은 저장되지 않습니다.${ks.includes('memo') ? ' 장소, 전화, 링크는 메모 열에 함께 저장됩니다.' : ''}`).join(' ');
+  .map(([n, ks]) => `‘${n}’ 시트에는 ${ks.map(k => LABEL[k]).join(', ')} 열이 없어 그 내용은 저장되지 않습니다.${ks.includes('memo') ? ' 장소, 전화, 링크, 파일 주소는 메모 열에 함께 저장됩니다.' : ''}`).join(' ');
+// 파일 주소는 메모에 적으므로, 메모를 적을 곳이 하나라도 있어야 올린다
+export const keepsMemo = (to, edits = []) => to.some(t => t.kind === 'cal' || t.cfg.cols.memo != null) || edits.some(i => i.kind === 'cal' || S.sheets.find(s => s.id === i.src)?.cols.memo != null);
 const patchItem = (i, ch) => i.kind === 'cal' ? G.patchEvent(i.src.slice(4), i, ch) : G.patchRow(S.sheets.find(s => s.id === i.src), i, ch);
 // 날짜만 옮기기. 되돌릴 때 같은 항목을 찾도록 저장 위치로 찾는다
 export const same = g => S.groups.find(x => x.items.some(i => g.items.some(j => i.src === j.src && (i.eventId ? i.eventId === j.eventId : i.row === j.row))));

@@ -4,6 +4,8 @@ import { store } from './store.js';
 import { appendSpot, locateRow, cellValue, colLetter, eventTimes, joinDesc, parseDate, FIELDS, DONE_MARK } from './core.js';
 
 const SCOPES = ['calendar.events', 'calendar.calendarlist.readonly', 'spreadsheets'].map(s => 'https://www.googleapis.com/auth/' + s);
+const DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.file'; // 이 앱이 올린 파일만 다루는 권한. 설정에서 켠 사람에게만 묻는다
+const DRIVE = 'https://www.googleapis.com/drive/v3/files', UPLOAD = 'https://www.googleapis.com/upload/drive/v3/files', FOLDER = 'application/vnd.google-apps.folder';
 const CAL = 'https://www.googleapis.com/calendar/v3', SHEETS = 'https://sheets.googleapis.com/v4/spreadsheets';
 export class AuthError extends Error {}
 
@@ -12,9 +14,10 @@ export const useTransport = t => { transport = t; };
 export const configured = () => !!CLIENT_ID;
 export const loggedIn = () => !!transport || (store.get('token')?.exp || 0) > Date.now() + 60e3;
 
-export function login(silent = false) {
-  const state = crypto.randomUUID(); store.set('oauth', { state, silent });
-  const q = new URLSearchParams({ client_id: CLIENT_ID, redirect_uri: location.origin + location.pathname, response_type: 'token', scope: SCOPES.join(' '), state });
+// ask: 설정에서 ‘파일 저장’을 켤 때
+export function login(silent = false, ask = false) {
+  const state = crypto.randomUUID(), scopes = ask || store.get('drive') ? [...SCOPES, DRIVE_SCOPE] : SCOPES; store.set('oauth', { state, silent, ask });
+  const q = new URLSearchParams({ client_id: CLIENT_ID, redirect_uri: location.origin + location.pathname, response_type: 'token', scope: scopes.join(' '), state });
   if (silent) q.set('prompt', 'none');
   const hint = store.get('email'); if (hint) q.set('login_hint', hint);
   location.assign('https://accounts.google.com/o/oauth2/v2/auth?' + q);
@@ -26,13 +29,14 @@ export function finishLogin() {
   history.replaceState(null, '', location.pathname);
   const o = store.get('oauth'); store.del('oauth');
   if (!o || o.state !== q.get('state')) return { error: '로그인 확인 값이 맞지 않습니다. 다시 로그인해 주세요.' };
-  if (q.has('error')) return { silent: o.silent, error: q.get('error') === 'access_denied' ? '구글 권한을 허용하지 않아 로그인하지 못했습니다.' : '구글 로그인이 필요합니다. (' + q.get('error') + ')' };
+  if (q.has('error')) return { silent: o.silent, ask: o.ask, error: o.ask ? '권한을 허용하지 않아 파일 저장을 켜지 않았습니다.' : q.get('error') === 'access_denied' ? '구글 권한을 허용하지 않아 로그인하지 못했습니다.' : '구글 로그인이 필요합니다. (' + q.get('error') + ')' };
   const got = (q.get('scope') || '').split(' ');
-  if (SCOPES.some(s => !got.includes(s))) return { error: '캘린더와 스프레드시트 권한이 모두 필요합니다. 다시 로그인해서 모든 항목에 체크해 주세요.' };
+  if (SCOPES.some(s => !got.includes(s))) return { ask: o.ask, error: '캘린더와 스프레드시트 권한이 모두 필요합니다. 다시 로그인해서 모든 항목에 체크해 주세요.' };
   store.set('token', { t: q.get('access_token'), exp: Date.now() + Number(q.get('expires_in') || 3600) * 1000 });
-  return { ok: true };
+  const drive = got.includes(DRIVE_SCOPE); store.set('drive', drive);
+  return { ok: true, ask: o.ask, ...(o.ask && !drive && { error: '드라이브 항목에 체크하지 않아 파일 저장을 켜지 않았습니다.' }) };
 }
-export function logout() { ['token', 'email', 'cache', 'marks'].forEach(k => store.del(k)); }
+export function logout() { ['token', 'email', 'cache', 'marks', 'drive', 'folder'].forEach(k => store.del(k)); }
 
 async function call(method, url, body, tried) {
   let status, data;
@@ -40,7 +44,7 @@ async function call(method, url, body, tried) {
   else {
     const tk = store.get('token'); if (!tk) throw new AuthError('구글 로그인이 필요합니다.');
     let r;
-    try { r = await fetch(url, { method, headers: { Authorization: 'Bearer ' + tk.t, ...(body && { 'Content-Type': 'application/json' }) }, body: body && JSON.stringify(body) }); }
+    try { r = await fetch(url, { method, headers: { Authorization: 'Bearer ' + tk.t, ...(body && !(body instanceof Blob) && { 'Content-Type': 'application/json' }) }, body: body && !(body instanceof Blob) ? JSON.stringify(body) : body }); }
     catch { throw new Error('인터넷 연결을 확인해 주세요.'); }
     status = r.status; data = await r.json().catch(() => ({}));
   }
@@ -48,16 +52,52 @@ async function call(method, url, body, tried) {
   const msg = data?.error?.message || '';
   if (status === 401) { store.del('token'); throw new AuthError('로그인 시간이 끝났습니다. 다시 로그인해 주세요.'); }
   if ((status === 429 || status >= 500) && method === 'GET' && !tried) { await new Promise(r => setTimeout(r, 2000)); return call(method, url, body, true); }
+  throw problem(status, msg);
+}
+function problem(status, msg) {
   const e = new Error(
     status === 429 ? '구글 사용량이 잠시 넘쳤습니다. 1분 뒤 다시 해 주세요.' :
     /protected/i.test(msg) ? '보호된 칸이라 쓸 수 없습니다. 시트 주인에게 편집 권한을 요청해 주세요.' :
+    /storage quota/i.test(msg) ? '구글 드라이브 저장 공간이 꽉 찼습니다.' :
+    /Drive API/i.test(msg) ? '구글 클라우드 콘솔에서 Google Drive API를 켜야 합니다.' :
     /has not been used|is disabled/i.test(msg) ? '구글 클라우드 콘솔에서 Calendar API와 Sheets API를 켜야 합니다.' :
     status === 403 ? '이 계정에는 권한이 없습니다.' + (msg ? ` (${msg})` : '') :
     status === 404 ? '찾을 수 없습니다. 삭제됐거나 공유받지 않은 항목입니다.' : `구글 오류 ${status}: ${msg}`);
-  e.status = status; throw e;
+  e.status = status; return e;
 }
 const qs = o => '?' + new URLSearchParams(o);
 const range = (tab, a = '') => `'${tab.replace(/'/g, "''")}'${a && '!' + a}`;
+
+/* ---------- 드라이브: 원본 파일 저장 ---------- */
+export const canDrive = () => !!transport || !!store.get('drive');
+export const driveOff = () => { store.set('drive', false); };
+export const folderLink = () => store.get('folder') && !transport ? 'https://drive.google.com/drive/folders/' + store.get('folder') : '';
+// 저장할 폴더. 이름을 바꾸거나 옮겨도 찾도록 표시를 붙여 두고, 휴지통에 버렸으면 새로 만든다
+export async function driveFolder() {
+  const d = await call('GET', DRIVE + qs({ q: `mimeType='${FOLDER}' and trashed=false and appProperties has { key='todohub' and value='files' }`, fields: 'files(id)', pageSize: 1 }));
+  const id = d.files?.[0]?.id || (await call('POST', DRIVE + '?fields=id', { name: 'T할일모아 파일', mimeType: FOLDER, appProperties: { todohub: 'files' } })).id;
+  if (!transport) store.set('folder', id); return id;
+}
+const sent = new Map(); // 같은 파일을 다시 저장해도 두 번 올리지 않는다
+export async function saveFile(file) {
+  const key = [file.name, file.size, file.lastModified].join('|'); if (sent.has(key)) return sent.get(key);
+  if (file.size > 50e6) throw new Error('50MB가 넘는 파일은 저장할 수 없습니다.');
+  const p = n => String(n).padStart(2, '0'), t = new Date(), type = /^[\w.+-]+\/[\w.+-]+$/.test(file.type) ? file.type : 'application/octet-stream';
+  // 찍은 사진과 붙여 넣은 화면은 이름이 모두 같아 날짜로 바꾼다
+  const name = file.name.replace(/^(?:image|blob)(?=\.\w+$)/i, `사진 ${t.getFullYear()}-${p(t.getMonth() + 1)}-${p(t.getDate())} ${p(t.getHours())}${p(t.getMinutes())}${p(t.getSeconds())}`);
+  const meta = { name, parents: [await driveFolder()] }, want = '&fields=id,webViewLink';
+  let d;
+  if (file.size <= 5e6 || transport) {
+    const b = 'todohub' + crypto.randomUUID().replace(/-/g, '');
+    d = await call('POST', UPLOAD + '?uploadType=multipart' + want, new Blob([`--${b}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(meta)}\r\n--${b}\r\nContent-Type: ${type}\r\n\r\n`, file, `\r\n--${b}--`], { type: 'multipart/related; boundary=' + b }));
+  } else {
+    const go = async (url, o) => { let r; try { r = await fetch(url, o); } catch { throw new Error('인터넷 연결을 확인해 주세요.'); } if (r.ok) return r; const m = (await r.json().catch(() => ({})))?.error?.message || ''; if (r.status === 401) { store.del('token'); throw new AuthError('로그인 시간이 끝났습니다. 다시 로그인해 주세요.'); } throw problem(r.status, m); };
+    const r = await go(UPLOAD + '?uploadType=resumable' + want, { method: 'POST', headers: { Authorization: 'Bearer ' + store.get('token')?.t, 'Content-Type': 'application/json; charset=UTF-8', 'X-Upload-Content-Type': type }, body: JSON.stringify(meta) }), to = r.headers.get('Location');
+    if (!to?.startsWith('https://www.googleapis.com/')) throw new Error('큰 파일을 올리지 못했습니다. 드라이브에 직접 올린 뒤 주소를 붙여 넣어 주세요.');
+    d = await (await go(to, { method: 'PUT', headers: { 'Content-Type': type }, body: file })).json();
+  }
+  const link = d.webViewLink || `https://drive.google.com/file/d/${d.id}/view`; sent.set(key, link); return link;
+}
 
 /* ---------- 캘린더 ---------- */
 export async function listCalendars() {

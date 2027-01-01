@@ -28,6 +28,7 @@ export const demoConfig = () => [
   { id: 'dC', name: '제출 자료 목록', ssId: C, gid: 5, headerRow: 1, cols: { title: 0, date: 1, owner: 2, status: 3 }, doneVal: 'O', openVal: '' },
 ].map((c, i) => ({ ...c, header: books[c.ssId].rows[c.headerRow - 1].map(String), startYM: toISO(new Date(fromISO(today).setMonth(fromISO(today).getMonth() - 5, 1))).slice(0, 7), on: i === 0 }));
 export const demoBooks = books, demoEvents = events;
+export const demoFiles = [];
 export const demoFail = { next: null }; // 시험용: 이 글자가 주소에 있으면 한 번 실패
 
 const ok = data => ({ status: 200, data: structuredClone(data) }), err = (status, message) => ({ status, data: { error: { message } } });
@@ -46,6 +47,7 @@ export async function demoTransport(method, url, body) {
     for (const k of ['start', 'end']) if (body[k]) body[k] = Object.fromEntries(Object.entries(body[k]).filter(([, v]) => v !== null));
     return ok(Object.assign(e, structuredClone(body)));
   }
+  if (p.includes('/drive/v3/files')) { if (method === 'GET') return ok({ files: demoFiles.filter(f => f.folder) }); const id = 'demo' + (demoFiles.length + 1); demoFiles.push({ id, folder: !(body instanceof Blob), text: body instanceof Blob ? (await body.text()).slice(0, 2000) : body.name }); return ok({ id, webViewLink: `https://drive.google.com/file/d/${id}/view` }); }
   m = p.match(/\/spreadsheets\/([^/:]+)(.*)$/); const b = books[m[1]]; if (!b) return err(404, '');
   if (method === 'GET' && !m[2]) return ok({ properties: { title: b.title }, sheets: [{ properties: { sheetId: b.gid, title: b.tab, gridProperties: { rowCount: 100 } }, merges: b.merges }] });
   if (m[2] === '/values:batchGet') return ok({ valueRanges: u.searchParams.getAll('ranges').map(() => ({ values: b.rows })) });
