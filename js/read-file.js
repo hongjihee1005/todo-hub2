@@ -73,12 +73,19 @@ async function ocr(c, prog, step = () => {}) {
     worker = await T.createWorker('kor', 1, { workerPath: LIB + 'ocr/worker.min.js', corePath: LIB + 'ocr/tesseract-core-simd-lstm.wasm.js', langPath: LIB + 'ocr', workerBlobURL: false, cacheMethod: 'none', logger: m => { if (m.status === 'recognizing text') onStep(Math.round(m.progress * 100)); } });
     await worker.setParameters({ tessedit_pageseg_mode: '4', preserve_interword_spaces: '0' });
   }
-  const { data } = await worker.recognize(sharpen(c), {}, { blocks: true, text: false });
+  const see = async x => { const { data } = await worker.recognize(x, {}, { blocks: true, text: false }), ws = (data.blocks || []).flatMap(b => b.paragraphs.flatMap(g => g.lines.flatMap(l => l.words))); return { data, good: ws.reduce((n, w) => n + (w.confidence > 60 ? (w.text.match(/[가-힣\d]/g) || []).length : 0), 0), all: ws.reduce((n, w) => n + w.text.trim().length, 0) }; };
+  sharpen(c); let best = await see(c);
+  // 옆으로 눕거나 뒤집힌 사진은 글자가 거의 안 읽힌다. 돌려 가며 가장 잘 읽히는 방향을 쓴다
+  if (best.good < 20 || best.good < best.all * .4) for (const q of [1, 3, 2]) {
+    const t = canvas(q % 2 ? c.height : c.width, q % 2 ? c.width : c.height), x = t.getContext('2d'); x.translate(t.width / 2, t.height / 2); x.rotate(q * Math.PI / 2); x.drawImage(c, -c.width / 2, -c.height / 2);
+    const r = await see(t); if (r.good > best.good) best = r; if (best.good >= 20 && best.good >= best.all * .6) break;
+  }
+  const { data } = best;
   return (data.blocks || []).flatMap(b => b.paragraphs.flatMap(g => g.lines.map(wordLine))).filter(Boolean).join('\n').replace(/중빙/g, '증빙');
 }
 // 한글은 글자마다 떼어 읽는 일이 많아, 실제 벌어진 너비를 보고 띄어 쓴다
 function wordLine(l) {
-  const ws = l.words.filter(w => w.text.trim()), hs = ws.map(w => w.bbox.y1 - w.bbox.y0).sort((a, b) => a - b), h = hs[Math.floor(hs.length * .7)] || 1;
+  const ws = l.words.filter(w => /[^\s_|.,~\-—'‘’]/.test(w.text) || /^[~-]$/.test(w.text.trim())), hs = ws.map(w => w.bbox.y1 - w.bbox.y0).sort((a, b) => a - b), h = hs[Math.floor(hs.length * .7)] || 1;
   return ws.reduce((t, w, i) => t + (i && w.bbox.x0 - ws[i - 1].bbox.x1 > h * .23 ? ' ' : '') + w.text, '').replace(/^[|\s]+|[|\s]+$/g, '').replace(/\s*\|\s*/g, ' ');
 }
 async function endOcr() { const w = worker; worker = null; await w?.terminate(); }
