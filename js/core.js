@@ -235,7 +235,7 @@ export function eventTimes(f, tz, old) {
 
 /* ---------- 여러 곳의 같은 일 묶기 ---------- */
 const norm = s => s.replace(/\s+/g, '').toLowerCase();
-// 완료 체크는 앱 안에만 적고(marks.js) 원본은 바꾸지 않는다. 원본에 이미 완료로 적힌 일(closed)도 완료로 본다
+// 완료 체크는 앱 안에만 적는다(marks.js). ‘내 문서’로 켠 시트만 원본에도 적는다(state.js의 setDone). 원본에 이미 완료로 적힌 일(closed)도 완료로 본다
 export function groupItems(items, marked = () => false) {
   const groups = [], index = new Map();
   for (const it of items) {

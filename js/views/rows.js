@@ -1,5 +1,5 @@
 // 할 일 한 줄. 할 일 화면과 달력 화면이 함께 쓴다
-import { S, sourceOf, setDone, today, owners, catOf, colorFor } from '../state.js';
+import { S, sourceOf, setDone, writesDone, today, owners, catOf, colorFor } from '../state.js';
 import { weekday, fromISO, dayDiff, time12, span12 } from '../core.js';
 import { esc, toast } from '../ui.js';
 export const md = iso => { const [, m, d] = iso.split('-').map(Number); return `${m}월 ${d}일`; };
@@ -33,7 +33,7 @@ export async function tick(id, done, box) {
   const g = S.groups.find(x => x.id === id); if (!g) return; box.disabled = true;
   const errs = await setDone(g, done);
   if (errs.length) { box.disabled = false; box.checked = !done; } if (errs.length) return toast(errs.join(' / '));
-  toast(done ? `‘${g.title}’ 완료` : '완료 표시를 지웠습니다.', { label: '되돌리기', run: async () => {
+  toast(done ? `‘${g.title}’ 완료${g.items.some(writesDone) ? ', 시트에도 표시했습니다' : ''}` : '완료 표시를 지웠습니다.', { label: '되돌리기', run: async () => {
     const now = S.groups.find(x => x.id === id), e = now ? await setDone(now, !done) : ['항목을 찾지 못했습니다. 새로고침 후 다시 해 주세요.'];
     toast(e.length ? e.join(' / ') : '되돌렸습니다.');
   } });

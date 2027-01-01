@@ -132,11 +132,18 @@ const patchItem = (i, ch) => i.kind === 'cal' ? G.patchEvent(i.src.slice(4), i, 
 export const same = g => S.groups.find(x => x.items.some(i => g.items.some(j => i.src === j.src && (i.eventId ? i.eventId === j.eventId : i.row === j.row))));
 export const canMove = g => !!g.date && !g.done && g.items.every(i => i.canEdit && !i.dateMerged);
 export async function moveTo(g, date) { const job = newJob(); await runJob(job, { d: {}, ch: { date }, edits: g.items }); await load(); return Object.entries(job.errs).map(([id, m]) => `${sourceOf(id).name}: ${m}`); }
+// ‘내 문서’로 켠 시트의 일인지. 주인은 앱이 알 수 없어 쓰는 사람이 설정에서 켠다
+export const writesDone = i => i.kind === 'sheet' && i.canDone && !!S.sheets.find(s => s.id === i.src)?.mine;
 export async function setDone(g, done) {
-  if (g.closed) return ['원본에 완료로 적혀 있는 일이라 시트나 캘린더에서 고쳐야 합니다.'];
+  const mine = g.items.filter(writesDone);
+  if (!done && g.closed && g.items.some(i => i.canDone && !mine.includes(i))) return ['원본에 완료로 적혀 있는 일이라 시트나 캘린더에서 고쳐야 합니다.'];
+  const errs = [], todo = mine.filter(i => i.done !== done);
+  for (const i of todo) try { await patchItem(i, { done }); } catch (e) { if (e instanceof G.AuthError) S.needLogin = true; errs.push(`${sourceOf(i.src).name}: ${e.message}`); }
+  if (errs.length) { await load(); return errs; }
   // 못 올렸으면 다음에 불러올 때 다시 올린다
-  const ch = Object.fromEntries(g.items.map(i => [keyOf(i), done ? M.day() : 0]));
-  keepMarks(M.merge(S.marks, ch), { ...S.pend, ...ch }); regroup(); syncMarks().catch(() => {}); return [];
+  const ch = Object.fromEntries(g.items.filter(i => !done || !mine.includes(i)).map(i => [keyOf(i), done ? M.day() : 0]));
+  keepMarks(M.merge(S.marks, ch), { ...S.pend, ...ch }); if (todo.length) await load(); else { regroup(); syncMarks().catch(() => {}); }
+  return [];
 }
 function fromSite() { S.site = S.demo ? [] : siteSources(readSite(), S.sheets.map(s => s.ssId)); return siteItems(S.site, S.siteOff); }
 export function refreshSite() { if (S.demo) return; const next = [...S.items.filter(i => !i.site), ...fromSite()]; if (JSON.stringify(next) !== JSON.stringify(S.items)) { S.items = next; regroup(); } }

@@ -15,9 +15,9 @@ const palette = (by, title, sub, all) => `<section><h2>${title}</h2><p class="su
 export function mountConnect(root) { root.innerHTML = '<div id="connect"></div>'; drawConnect(); }
 export function drawConnect() {
   const el = $('#connect'); if (el.contains(document.activeElement) && document.activeElement.id === 'myname') return;
-  el.innerHTML = `${S.demo ? '<p class="demo">지금은 예시 데이터입니다. 여기서 쓴 내용은 실제 시트와 캘린더에 저장되지 않습니다.</p>' : ''}<section><h2>스프레드시트</h2><p class="sub">‘기본 저장’을 켜 두면 새 할 일을 쓸 때 미리 선택됩니다.</p>
+  el.innerHTML = `${S.demo ? '<p class="demo">지금은 예시 데이터입니다. 여기서 쓴 내용은 실제 시트와 캘린더에 저장되지 않습니다.</p>' : ''}<section><h2>스프레드시트</h2><p class="sub">‘기본 저장’을 켜 두면 새 할 일을 쓸 때 미리 선택됩니다. ‘내 문서’를 켜면 체크할 때 그 시트에도 완료로 적고, 끄면 앱에서만 없앱니다.</p>
      <ul class="conn">${S.sheets.map(s => `<li><div><b>${srcTag(s.id)}</b><small>${s.plan ? '월별 계획표, 보기 전용' : C.FIELDS.filter(f => s.cols[f] != null).map(f => `${ROLE[f]} ${C.colLetter(s.cols[f])}열`).join(', ')}</small></div>
-       ${s.plan ? '' : `<label class="check"><input type="checkbox" data-on="${esc(s.id)}" ${s.on ? 'checked' : ''}><span>기본 저장</span></label>`}<button class="btn" data-edit="${esc(s.id)}">열 연결</button><button class="btn del" data-del="${esc(s.id)}">연결 해제</button></li>`).join('') || '<li><p class="none">아직 연결한 시트가 없습니다.</p></li>'}</ul>
+       ${s.plan ? '' : `<label class="check"><input type="checkbox" data-on="${esc(s.id)}" ${s.on ? 'checked' : ''}><span>기본 저장</span></label>${s.cols.status != null ? `<label class="check"><input type="checkbox" data-mine="${esc(s.id)}" ${s.mine ? 'checked' : ''}><span>내 문서</span></label>` : ''}`}<button class="btn" data-edit="${esc(s.id)}">열 연결</button><button class="btn del" data-del="${esc(s.id)}">연결 해제</button></li>`).join('') || '<li><p class="none">아직 연결한 시트가 없습니다.</p></li>'}</ul>
      <form id="addsheet" autocomplete="off"><label for="ssurl">시트 추가</label><div class="line"><input id="ssurl" placeholder="연결할 탭을 연 뒤 주소창의 주소를 붙여 넣으세요"><button class="btn main">연결</button></div><p class="msg bad" role="alert"></p></form></section>
    <section><h2>캘린더</h2><ul class="conn">${S.cals.map(c => `<li><div><b>${srcTag('cal:' + c.id)}</b>${writable(c) ? '' : '<small>보기 전용</small>'}</div>
      <label class="check"><input type="checkbox" data-view="${esc(c.id)}" ${viewCals().includes(c) ? 'checked' : ''}><span>보기</span></label>${writable(c) ? `<label class="check"><input type="checkbox" data-calon="${esc(c.id)}" ${calDefault(c) ? 'checked' : ''}><span>기본 저장</span></label>` : ''}</li>`).join('') || '<li><p class="none">로그인하면 캘린더 목록이 나옵니다.</p></li>'}</ul></section>
@@ -36,6 +36,7 @@ export function drawConnect() {
   const saveCals = () => { S.calPick = { view: $$('[data-view]:checked', el).map(x => x.dataset.view), on: $$('[data-calon]:checked', el).map(x => x.dataset.calon) }; persist('calPick', S.calPick); load(); };
   $$('[data-view],[data-calon]', el).forEach(x => x.onchange = saveCals);
   $$('[data-on]', el).forEach(x => x.onchange = () => { S.sheets.find(s => s.id === x.dataset.on).on = x.checked; persist('sheets', S.sheets); changed(); });
+  $$('[data-mine]', el).forEach(x => x.onchange = () => { S.sheets.find(s => s.id === x.dataset.mine).mine = x.checked; persist('sheets', S.sheets); toast(x.checked ? '이제 체크하면 이 시트에도 완료로 적습니다.' : '이제 체크해도 이 시트는 바꾸지 않습니다.'); });
   $$('[data-edit]', el).forEach(x => x.onclick = () => { const c = S.sheets.find(s => s.id === x.dataset.edit); mapping(c.ssId, c.gid, c).catch(e => toast(e.message)); });
   $$('[data-del]', el).forEach(x => x.onclick = () => {
     if (!x.dataset.sure) { x.dataset.sure = 1; x.textContent = '한 번 더 누르면 해제'; return; }
