@@ -53,7 +53,7 @@ export function drawConnect() {
      <button class="btn" id="share" ${S.sheets.length && !S.demo ? '' : 'disabled'}>설정 링크 복사</button>${S.demo ? '<p class="sub">예시 화면에서는 보낼 수 없습니다.</p>' : ''}</section>
    ${S.trash.length ? `<section id="trash"><h2>최근 지운 일</h2><p class="sub">이 기기에서 지운 일 ${S.trash.length}개입니다. 20개까지 남습니다. ‘다시 쓰기’를 누르면 내용이 채워진 입력 창이 열립니다.</p><ul class="conn">${S.trash.map((x, i) => `<li><div><b>${esc(x.title)}</b><small>${[x.date && `${x.date.replace(/-/g, '. ')}.`, x.where.join(', ')].filter(Boolean).map(esc).join(', ')}</small></div><button class="btn" data-back="${i}">다시 쓰기</button></li>`).join('')}</ul><button class="link" id="trashno">목록 비우기</button></section>` : ''}
    ${S.demo ? '' : '<section><button class="btn" id="logout">로그아웃</button></section>'}`)}
-   <p class="maker"><img src="icons/maker.webp" width="28" height="28" alt="">만든사람: 초등교사 홍지희<small>오류나 궁금한 점이 있으면 만든사람에게 알려 주세요.</small></p>`;
+   <p class="maker"><img src="icons/maker.webp" width="28" height="28" alt="">만든사람: 초등교사 홍지희<small>오류나 궁금한 점이 있으면 알려 주세요.</small><a href="https://open.kakao.com/o/gbHWk13i" target="_blank" rel="noopener noreferrer">오픈채팅으로 문의하기</a></p>`;
   $$('.grp', el).forEach(d => { d.ontoggle = e => { if (e.target === d) d.open ? opened.add(d.dataset.g) : opened.delete(d.dataset.g); }; $('summary', d).onclick = () => { if (!d.open) $$('.grp[open]', el).forEach(x => { x.open = false; }); }; });
   deptList($('#deptbox'), { bulk: true });
   $$('[data-back]').forEach(b => { b.onclick = () => { const { where, at, ...draft } = S.trash[b.dataset.back]; openEditor({ draft, picked: targets().filter(t => t.on).map(t => t.id) }); }; });
