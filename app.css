@@ -355,3 +355,7 @@ dialog.small{width:min(27rem,calc(100vw - 32px));margin:auto;border-radius:16px}
 /* 낮은 줄에서도 전화·링크·파일을 바로 누른다 */
 :is(#picked,.p-next) .gl{display:none!important}:is(#picked,.p-next) .item.has{flex-wrap:wrap}:is(#picked,.p-next) .item.has .open{flex:1 1 calc(100% - 42px)}:is(#picked,.p-next) .acts{display:flex;position:static;transform:none;flex:1 1 100%;gap:4px;margin:-4px 0 0;padding:0 0 4px 21px}:is(#picked,.p-next) .act{height:40px;padding:0 10px;font-size:.875rem}:is(#picked,.p-next) .act span{display:inline}:is(#picked,.p-next) .act .pic{width:1.05rem;height:1.05rem}
 .ef a.link{display:inline-flex;align-items:center}.two-btn{display:flex;gap:10px;margin-top:14px}.two-btn>*{flex:1;margin:0;display:inline-flex;align-items:center;justify-content:center;gap:8px;text-decoration:none;min-height:2.9rem}
+/* 문자는 폰에서만. 좁은 화면에서 네 개까지 한 줄 */
+@media (pointer:fine){.sms{display:none!important}}@media (max-width:620px){.acts{gap:2px}.act{padding:0 9px}}
+.act span{white-space:nowrap}@media (max-width:620px){.act{gap:4px;padding:0 7px;min-width:0}:is(#picked,.p-next) .act{padding:0 7px}.edit [data-go]+.sms{margin-left:12px}}
+@media (max-width:380px){.edit .fr #e-phone{font-size:.9rem;padding:0 4px 0 8px}}
