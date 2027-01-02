@@ -3,7 +3,7 @@ import * as C from '../core.js';
 import * as G from '../google.js';
 import { KIND, wants } from '../auto.js';
 import { S, remindOn, targets, persist, load, changed, people, allCats, depts, colorOf, setColor, PALETTE, viewCals, writable, readAuto, saveTarget, setSaveTo, makeTemplate, TEMPLATE, myName, setMyName, today } from '../state.js';
-import { $, $$, esc, toast, openDialog, closeDialog, dlgHead } from '../ui.js';
+import { $, $$, esc, toast, openDialog, closeDialog, dlgHead, wide } from '../ui.js';
 import { store } from '../store.js';
 import { deptList } from './depts.js';
 import { srcTag } from './rows.js';
@@ -20,14 +20,17 @@ const opened = new Set();
 let qrOpen = false;
 let sure = {}; // 해제하려고 한 번 누른 시트. 그사이 화면이 다시 그려져도 기억한다
 export const openGroup = k => { opened.clear(); opened.add(k); };
-const grp = (k, title, now, html) => `<details class="grp" data-g="${k}" ${opened.has(k) || (k === 'link' && !S.sheets.length) ? 'open' : ''}><summary><b>${title}</b><span>${esc(now)}</span></summary><div>${html}</div></details>`;
+// 넓은 화면에서는 접지 않고 왼쪽 목록에서 고른 것을 오른쪽에 보인다
+let tabs = [];
+const picked = () => [...opened][0] || (S.sheets.length ? 'save' : 'link');
+const grp = (k, title, now, html) => wide() ? (tabs.push([k, title, now]), `<div class="gpane" id="g-${k}" role="tabpanel" aria-label="${title}" ${k === picked() ? '' : 'hidden'}>${html}</div>`) : `<details class="grp" data-g="${k}" ${opened.has(k) || (k === 'link' && !S.sheets.length) ? 'open' : ''}><summary><b>${title}</b><span>${esc(now)}</span></summary><div>${html}</div></details>`;
 let tone = ''; // 색 목록을 펼쳐 둔 이름
 const palette = (by, title, sub, all) => `<section><h2>${title}</h2><p class="sub">${sub}</p><ul class="pal" data-by="${by}">${all.map(n => `<li><details ${tone === by + n ? 'open' : ''}><summary data-tone="${esc(by + n)}"><span class="own" style="--c:${colorOf(n, by)}">${esc(n)}</span></summary><span role="group" aria-label="${esc(n)} 색">${PALETTE.map((c, i) => `<button class="swb" data-name="${esc(n)}" data-color="${c}" style="--c:${c}" aria-label="색 ${i + 1}" aria-pressed="${colorOf(n, by) === c}"></button>`).join('')}</span></details></li>`).join('') || '<li class="none">할 일을 불러오면 나옵니다.</li>'}</ul></section>`;
 
 export function mountConnect(root) { root.innerHTML = '<h1 class="sh">설정</h1><div id="connect"></div>'; drawConnect(); }
 export function drawConnect() {
   const el = $('#connect'); if (el.contains(document.activeElement) && document.activeElement.id === 'myname') return;
-  el.innerHTML = `${S.demo ? '<p class="demo">지금은 예시 데이터입니다. 여기서 쓴 내용은 실제 시트와 캘린더에 저장되지 않습니다.</p>' : ''}
+  tabs = []; const html = `${S.demo ? '<p class="demo">지금은 예시 데이터입니다. 여기서 쓴 내용은 실제 시트와 캘린더에 저장되지 않습니다.</p>' : ''}${wide() ? '<div class="g2"><nav></nav><div>' : ''}
    ${grp('save', '저장할 곳', saveTarget()?.name || '정해지지 않음', `<section><p class="sub">새 할 일은 늘 여기에 저장합니다. 쓸 때마다 묻지 않습니다. 함께 쓰는 시트를 고르면 동료에게도 보이고, 시트에만 저장한 일은 구글 캘린더 알림이 오지 않습니다.</p>
      <div class="saveto" role="radiogroup" aria-label="저장할 곳">${targets().map(t => `<label class="check"><input type="radio" name="saveto" value="${esc(t.id)}" ${t.on ? 'checked' : ''}><span>${esc(t.name)}<small>${t.kind === 'cal' ? '구글 캘린더' : t.cfg.mine ? '구글 시트, 내 문서' : '구글 시트'}</small></span></label>`).join('') || '<p class="none">로그인하면 고를 수 있습니다.</p>'}</div></section>
      <section><h2>예시 틀로 구글 시트 만들기</h2>${S.sheets.filter(s => s.name === TEMPLATE.title).slice(-1).map(s => `<p class="sub">만들어 연결했습니다. 맨 윗줄의 제목만 그대로 두면 시트에서 직접 적어도 앱에 나옵니다.</p><a class="btn" href="https://docs.google.com/spreadsheets/d/${esc(s.ssId)}/edit#gid=${s.gid}" target="_blank" rel="noopener noreferrer">시트 열기</a>`).join('') || `<p class="sub">내 드라이브에 아래 모양의 시트를 만들어 연결하고, 저장할 곳으로 정합니다.</p>
@@ -53,8 +56,11 @@ export function drawConnect() {
    ${grp('more', '기기와 기록', S.trash.length ? `최근 지운 일 ${S.trash.length}` : '', `<section><h2>동료나 다른 기기에 설정 보내기</h2><p class="sub">링크에는 시트 주소와 열 연결만 들어 있고 할 일 내용은 없습니다. 받는 사람도 그 시트를 공유받은 상태여야 합니다.</p>
      <button class="btn" id="share" ${S.sheets.length && !S.demo ? '' : 'disabled'}>설정 링크 복사</button>${S.demo ? '<p class="sub">예시 화면에서는 보낼 수 없습니다.</p>' : ''}</section>
    ${S.trash.length ? `<section id="trash"><h2>최근 지운 일</h2><p class="sub">이 기기에서 지운 일 ${S.trash.length}개입니다. 20개까지 남습니다. ‘다시 쓰기’를 누르면 내용이 채워진 입력 창이 열립니다.</p><ul class="conn">${S.trash.map((x, i) => `<li><div><b>${esc(x.title)}</b><small>${[x.date && `${x.date.replace(/-/g, '. ')}.`, x.where.join(', ')].filter(Boolean).map(esc).join(', ')}</small></div><button class="btn" data-back="${i}">다시 쓰기</button></li>`).join('')}</ul><button class="link" id="trashno">목록 비우기</button></section>` : ''}
-   ${S.demo ? '' : '<section><button class="btn" id="logout">로그아웃</button></section>'}`)}
+   ${S.demo ? '' : '<section><button class="btn" id="logout">로그아웃</button></section>'}`)}${wide() ? '</div></div>' : ''}
    <footer class="maker"><p><img src="icons/maker.webp" width="24" height="24" alt="">만든사람: 초등교사 홍지희</p><p>오류나 궁금한 점은<a href="https://open.kakao.com/o/gbHWk13i" target="_blank" rel="noopener noreferrer">오픈채팅 문의</a><button type="button" id="askqr" aria-expanded="${qrOpen}" aria-controls="askimg">QR코드</button></p><p><a href="https://hongjihee1005.github.io/hong_teacher/work/todo/index.html" target="_blank" rel="noopener">처음 사용 안내</a><a href="privacy.html" target="_blank" rel="noopener">개인정보 안내</a></p><img id="askimg" src="icons/ask-qr.png" width="104" height="104" alt="오픈채팅 문의 QR코드" ${qrOpen ? '' : 'hidden'}></footer>`;
+  el.innerHTML = html.replace('<nav></nav>', () => `<div class="gnav" role="tablist" aria-orientation="vertical" aria-label="설정">${tabs.map(([k, t, n]) => `<button role="tab" data-tab="${k}" aria-controls="g-${k}" aria-selected="${k === picked()}" tabindex="${k === picked() ? 0 : -1}"><b>${t}</b><span>${esc(n)}</span></button>`).join('')}</div>`);
+  const nav = $('.gnav', el), turn = k => { openGroup(k); $$('[role=tab]', nav).forEach(b => { const on = b.dataset.tab === k; b.setAttribute('aria-selected', on); b.tabIndex = on ? 0 : -1; $('#g-' + b.dataset.tab).hidden = !on; }); };
+  if (nav) { nav.onclick = e => { const k = e.target.closest('[data-tab]')?.dataset.tab; if (k) turn(k); }; nav.onkeydown = e => { const n = { ArrowDown: 1, ArrowUp: -1 }[e.key]; if (!n) return; e.preventDefault(); const l = $$('[role=tab]', nav), x = l[(l.indexOf(document.activeElement) + n + l.length) % l.length]; turn(x.dataset.tab); x.focus(); }; }
   $('#askqr').onclick = e => { qrOpen = !qrOpen; $('#askimg').hidden = !qrOpen; e.target.setAttribute('aria-expanded', qrOpen); if (qrOpen) $('#askimg').scrollIntoView({ block: 'nearest' }); };
   $$('.grp', el).forEach(d => { d.ontoggle = e => { if (e.target === d) d.open ? opened.add(d.dataset.g) : opened.delete(d.dataset.g); }; $('summary', d).onclick = () => { if (!d.open) $$('.grp[open]', el).forEach(x => { x.open = false; }); }; });
   deptList($('#deptbox'), { bulk: true });

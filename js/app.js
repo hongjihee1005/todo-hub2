@@ -42,7 +42,7 @@ function route() {
   VIEWS[S.view][1]($('#view')); settle(); draw(); scrollTo(0, 0);
 }
 // 창 크기나 글자 크기가 바뀌어 PC 화면과 좁은 화면이 갈리면 다시 그린다. 쓰던 글은 두고 화면만 바꾼다
-const refit = () => { if (fitWide() && $('#view') && S.view !== 'connect') route(); else if ($('#view')) settle(); };
+const refit = () => { if (fitWide() && $('#view')) S.view === 'connect' ? drawConnect() : route(); else if ($('#view')) settle(); };
 addEventListener('resize', refit); addEventListener('textsize', refit);
 function draw() {
   $('#notes').innerHTML = [

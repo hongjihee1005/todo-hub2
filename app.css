@@ -747,3 +747,10 @@ html:not(.wide) :is(#day,.mh,.tmh) .chip{color:var(--chalk)}html:not(.wide) :is(
 .wide .blk.tint{background:light-dark(color-mix(in srgb,var(--c) 18%,#fff),color-mix(in srgb,var(--c) 32%,#151817))}
 /* 담당별: 칸이 한둘뿐이라 넓으면 할 일을 여러 줄로 나란히 놓는다 */
 .wide #team .list{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(17rem,100%),1fr));column-gap:1.5rem;align-items:start}
+/* 넓은 화면의 설정: 왼쪽 목록, 오른쪽에 고른 내용 */
+.wide .m-connect #view,.wide main.m-connect #view{max-width:none}.wide #connect{padding:0;overflow:hidden}.wide #connect>.demo{margin:0;padding:16px 28px;border-bottom:1px solid var(--line)}
+.g2{display:grid;grid-template-columns:18.5rem minmax(0,1fr);min-height:min(34rem,100dvh - 16rem)}.gnav{display:flex;flex-direction:column;gap:2px;padding:14px;border-right:1px solid var(--line);background:light-dark(#fafcfb,#1b201e)}
+.gnav button{display:flex;align-items:center;gap:12px;min-height:3.4rem;padding:8px 14px;border-radius:10px;text-align:left}.gnav b{font-weight:600;white-space:nowrap}.gnav span{margin-left:auto;color:var(--sub);font-size:.875rem;text-align:right;line-height:1.35}.gnav button:hover{background:var(--room)}.gnav [aria-selected=true]{background:light-dark(#e3efe8,#24332c);color:var(--key)}.gnav [aria-selected=true] b{font-weight:700}
+.gpane{padding:26px 34px 34px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(25rem,100%),1fr));gap:34px 3.5rem;align-content:start}.gpane[hidden]{display:none}.wide #connect .gpane section{margin:0;min-width:0;max-width:46rem}.gpane h2{font-size:1.125rem!important}
+.wide #connect>.maker{margin:0;padding:18px 28px 20px;border-top:1px solid var(--line)}
+.gpane .saveto{margin-top:12px}
