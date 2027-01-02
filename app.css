@@ -459,9 +459,9 @@ html:not(.wide) .head{margin-top:0!important;padding-top:14px!important;border:0
 
 /* ---------- PC: 왼쪽 칠판, 오른쪽 흰 방 ---------- */
 .wide{scroll-padding-top:20px}
-.wide #app:has(>header){display:grid;grid-template-columns:calc(17.5rem + max(0px,50vw - 55.9rem)) minmax(0,1fr);min-height:100dvh}
+.wide #app:has(>header){display:grid;grid-template-columns:17.5rem minmax(0,1fr);min-height:100dvh}
 .wide header{position:sticky;top:0;height:100dvh;box-shadow:inset -5px 0 var(--wood);overflow-y:auto;scrollbar-width:thin;scrollbar-color:#ffffff40 transparent}
-.wide .top{max-width:none;min-height:100%;flex-flow:row wrap;align-content:flex-start;gap:0;padding:18px 25px 14px calc(20px + max(0px,50vw - 55.9rem))}
+.wide .top{max-width:none;min-height:100%;flex-flow:row wrap;align-content:flex-start;gap:0;padding:18px 25px 14px 20px}
 .wide .brand{flex:1;font-size:1.0625rem}.wide #turn{margin-right:-8px}
 #wday{flex:1 0 100%;margin-top:18px}#wdate{font-size:1.125rem;line-height:1.3;color:var(--dust)}#wdate b{display:block;font-size:2.25rem;line-height:1.2;letter-spacing:-.03em;color:var(--chalk)}
 #wcal{margin:14px -6px 0}#wcal .ch b{order:-1;margin-right:auto;padding-left:6px;font-size:.9375rem;font-weight:400;color:var(--dust)}#wcal .arrow{width:34px;min-height:34px;height:34px;color:var(--dust)}#wcal .arrow:hover{background:var(--rub)}#wcal small{color:var(--dust)}
@@ -474,7 +474,7 @@ html:not(.wide) .head{margin-top:0!important;padding-top:14px!important;border:0
 .wide #people button{min-height:2.2rem;padding:0 10px;border-radius:8px}.wide #people button:is(:hover,:focus-visible){background:var(--rub)}.wide #people [aria-pressed=true]{background:var(--rub)}.wide #people hr{border-color:#ffffff2e;margin:6px 10px;width:auto}
 .wide #people .own{overflow:hidden;text-overflow:ellipsis}.wide #people .own::before{background:color-mix(in srgb,var(--c) 50%,#fff);filter:none}
 .wide .top .tools{margin:14px -10px 0}.wide .top .tools a{flex:1}
-.wide main{width:100%;max-width:calc(95.3rem + 4rem);margin:0;padding:18px 2rem 48px}
+.wide main{width:100%;max-width:calc(120rem + 4rem);margin:0;padding:18px 2rem 48px}
 .wide #qbox{position:relative}.wide #qbox .qopen{z-index:8}.wide .m-week #qbox,.wide main.m-week #qbox{max-width:46rem}
 .wide #notes:not(:empty){margin-top:12px}.wide #notes .demo{font-size:.9375rem}.wide #notes .btn{min-height:2rem;padding:0 10px;background:none;color:var(--key);font-weight:700}
 .wide #day>.mh :is(h1,#late,#soon),.wide #dcal,.wide #wmore{display:none}.wide .mh :is(.chip,.step .now){color:var(--ink)}
@@ -745,3 +745,5 @@ html:not(.wide) :is(#day,.mh,.tmh) .chip{color:var(--chalk)}html:not(.wide) :is(
 .ef .lost:not(:empty){flex:1 0 100%;order:-2;margin:0;line-height:1.45}.ef:has(.msg:not(:empty)) .lost,.ef.ask .lost,.ef .lost:empty{display:none}
 @media (max-width:380px){:root[data-size=xl] .edit .fr .adds{grid-template-columns:repeat(3,auto);justify-content:start;gap:0 18px}}
 .wide .blk.tint{background:light-dark(color-mix(in srgb,var(--c) 18%,#fff),color-mix(in srgb,var(--c) 32%,#151817))}
+/* 담당별: 칸이 한둘뿐이라 넓으면 할 일을 여러 줄로 나란히 놓는다 */
+.wide #team .list{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(17rem,100%),1fr));column-gap:1.5rem;align-items:start}
