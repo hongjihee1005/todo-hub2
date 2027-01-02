@@ -39,9 +39,9 @@ function drawBoard() {
   else if (wide()) {
     // 일곱 칸 주간판. 지나간 빈 날은 좁게, 오늘은 넓게 두어 남은 일이 잘 보이게 한다
     const days = [0, 1, 2, 3, 4, 5, 6].map(i => addDays(sun, i)), past = g => now && g.date && (g.until || g.date) < t && !g.done, late = gs.filter(g => past(g) && g.tracked), next = [], soon = [];
-    const on = days.map(d => gs.filter(g => covers(g, d) && !past(g)));
+    const on = days.map(d => gs.filter(g => covers(g, d))); // 지난 날의 일도 그 날짜 칸에 남긴다. 밀린 일은 아래에도 모은다
     for (const g of gs) if (!g.date) next.push(g); else if (g.date > sat) { if (now && isSoon(g)) soon.push(g); else if (S.far || dayDiff(sat, g.date) <= (g.plan ? 7 : 31)) next.push(g); else more++; }
-    $('#view').style.setProperty('--cols', days.map((d, i) => d === t ? (on[i].length > 8 ? '2.7fr' : '1.55fr') : d < t && !on[i].length && now ? 'minmax(3.9rem,.38fr)' : !on[i].length && (i === 0 || i === 6) ? '.62fr' : '1fr').join(' '));
+    $('#view').style.setProperty('--cols', days.map((d, i) => d === t ? (on[i].length > 8 ? '2.7fr' : '1.55fr') : d < t && !on[i].length && now ? 'minmax(5rem,.38fr)' : !on[i].length && (i === 0 || i === 6) ? 'minmax(5rem,.62fr)' : '1fr').join(' '));
     html = `<div class="plan">${days.map((d, i) => `<section data-d="${d}" class="${d === t ? `now${on[i].length > 8 ? ' two' : ''}` : d < t ? 'gone' : ''} ${d === S.calDay ? 'on' : ''}">${on[i].length ? list(on[i], true) : d === t ? `<p class="rest">${S.who ? '남은 일이 없습니다' : '오늘은 남은 할 일이 없습니다.'}</p>` : ''}<button class="pad" data-add="${d}" tabindex="-1" aria-label="${dateText(d)}에 할 일 추가"></button></section>`).join('')}</div>
       <div class="low">${part('past', `밀린 일 <b>${late.length}</b>`, late)}${soon.length ? `<section class="p-soon"><h3>곧 마감</h3>${list(soon, 'soon')}</section>` : ''}${next.length || more ? `<section class="p-next"><h3>다가오는 업무</h3>${list(next)}${more ? `<button class="link" id="far">그 뒤 업무 ${more}개 더 보기</button>` : ''}</section>` : ''}</div>`; more = 0;
   } else {

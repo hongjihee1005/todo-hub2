@@ -754,3 +754,6 @@ html:not(.wide) :is(#day,.mh,.tmh) .chip{color:var(--chalk)}html:not(.wide) :is(
 .gpane{padding:26px 34px 34px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(25rem,100%),1fr));gap:34px 3.5rem;align-content:start}.gpane[hidden]{display:none}.wide #connect .gpane section{margin:0;min-width:0;max-width:46rem}.gpane h2{font-size:1.125rem!important}
 .wide #connect>.maker{margin:0;padding:18px 28px 20px;border-top:1px solid var(--line)}
 .gpane .saveto{margin-top:12px}
+
+/* 좁은 칸에서도 날짜 숫자가 갈라지지 않게 */
+.wide #strip button b,.wide #strip button span{white-space:nowrap;word-break:keep-all}
